@@ -6,7 +6,7 @@ export const Route = createFileRoute("/search")({
   beforeLoad: ({ search }) => {
     throw redirect({
       to: "/list",
-      search: { source: "team", ...(search.q ? { q: search.q } : {}) },
+      search: search.q ? { q: search.q } : {},
       replace: true,
     });
   },

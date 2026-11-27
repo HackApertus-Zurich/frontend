@@ -26,11 +26,6 @@
   margin: 0;
 }
 
-.library-switch.list-page {
-  padding-block: 0;
-  margin-bottom: 1.25rem;
-}
-
 @scope (.team-workspace) {
   h2 {
     font-size: clamp(1.65rem, 3vw, 2.4rem);

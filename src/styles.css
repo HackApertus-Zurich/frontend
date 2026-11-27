@@ -500,14 +500,6 @@
   font-size: 11px;
   padding: 8px 10px;
 }
-.list-page {
-  max-width: 960px;
-  margin: 60px auto 0;
-  animation: reveal 350ms ease-out;
-}
-.case-list-row {
-  transition: background 150ms ease;
-}
 .output-date-strip > div:first-child > span:nth-child(3) {
   font-size: 11px;
   overflow-wrap: anywhere;
@@ -653,9 +645,6 @@
   }
   .study-pane {
     max-height: none;
-  }
-  .list-page {
-    margin-top: 32px;
   }
   .app-footer {
     font-size: 9px;

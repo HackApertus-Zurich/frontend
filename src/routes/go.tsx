@@ -44,13 +44,6 @@ function Go() {
         <div className="eyebrow">01 / YOUR INTERESTS</div>
         <h1 className="mt-8 text-4xl font-normal">A case for you.</h1>
         <p className="mt-3 text-sm text-muted-foreground">Legal areas</p>
-        <Link
-          to="/list"
-          search={{ source: "team" }}
-          className="mt-2 inline-block text-sm underline"
-        >
-          Open team triage
-        </Link>
         <div role="group" aria-label="Legal area" className="mt-7 space-y-3">
           {areas.map((a) => (
             <Button

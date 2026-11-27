@@ -32,11 +32,11 @@ function Dashboard() {
             perspective.
           </h1>
           <div className="mt-8 space-y-3">
-            <Link to="/list" className="input-row">
+            <Link to="/list" search={{ source: "local" }} className="input-row">
               <span className="input-icon">
                 <FileText className="size-4" />
               </span>
-              <span>Judgment library</span>
+              <span>Historical references</span>
               <span className="ml-auto">{nb.cases.length}</span>
             </Link>
             <Link to="/study" className="input-row">
@@ -48,20 +48,15 @@ function Dashboard() {
             </Link>
           </div>
           <div className="mt-5 flex flex-wrap gap-2">
-            <Button asChild variant="outline" className="rounded-full">
-              <Link to="/list" search={{ source: "team" }}>
-                Team triage <ArrowUpRight />
-              </Link>
-            </Button>
             <Button asChild variant="ghost" className="rounded-full">
               <Link to="/evaluation">Evaluation</Link>
             </Button>
           </div>
           <div className="mt-5 flex flex-wrap gap-3 text-xs">
-            <Link to="/list" search={{ status: "Pending" }}>
+            <Link to="/list" search={{ source: "local", status: "Pending" }}>
               {pending} pending reviews
             </Link>
-            <Link to="/list" search={{ status: "To Study" }}>
+            <Link to="/list" search={{ source: "local", status: "To Study" }}>
               {saved} saved to study
             </Link>
           </div>

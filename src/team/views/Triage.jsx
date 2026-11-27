@@ -1,5 +1,7 @@
 import React, { memo, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
-import { Link } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
+import { findHistoricalJudgments } from "@/lib/judgment-search";
+import { reviewStatuses, useNotebook } from "@/lib/use-notebook";
 import { api, WINDOWS, fmtDate } from "../api.js";
 import { ScoreBar, TierChip } from "../components.jsx";
 import { VerifiedBadge } from "../explain.jsx";
@@ -17,13 +19,13 @@ const TIER_ORDER = { high: 0, moderate: 1, low: 2 };
 const PAGE = 60;
 const cache = {}; // window -> rows, so switching quarters back is instant
 
-const Row = memo(function Row({ r, onOpen, highlighted = false }) {
+const Row = memo(function Row({ r, onOpen, highlighted = false, historical = false }) {
   return (
     <tr className={highlighted ? "r search-target" : "r"} onClick={() => onOpen(r.case_id)}>
       <td className="c-case">
         <div className="case">
           <a
-            href={`/study?caseId=${encodeURIComponent(r.case_id)}`}
+            href={historical ? "/study" : `/study?caseId=${encodeURIComponent(r.case_id)}`}
             onClick={(event) => {
               if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
                 event.stopPropagation();
@@ -42,7 +44,9 @@ const Row = memo(function Row({ r, onOpen, highlighted = false }) {
             </span>
           )}
         </div>
-        <div className="faint">{r.legal_field || r.language?.toUpperCase() || ""}</div>
+        <div className="faint">
+          {historical ? r.subject : r.legal_field || r.language?.toUpperCase() || ""}
+        </div>
         {r.suva_party && <span className="tag">Suva is party</span>}
       </td>
       <td className="c-dec">{fmtDate(r.decision_date)}</td>
@@ -69,7 +73,9 @@ const Row = memo(function Row({ r, onOpen, highlighted = false }) {
         </div>
       </td>
       <td className="c-tier">
-        {r.tier ? (
+        {historical && r.score != null ? (
+          <span className="faint">Demo score</span>
+        ) : r.tier ? (
           <TierChip tier={r.tier} override={r.override} />
         ) : (
           <span className="faint">Not scored</span>
@@ -86,20 +92,170 @@ const Row = memo(function Row({ r, onOpen, highlighted = false }) {
         </div>
       </td>
       <td className="c-sum">
-        <VerifiedBadge n={r.verified_by} disputed={r.disputed} compact />{" "}
-        {r.summary_status === "approved" ? (
-          <span className="badge-ok">✓ approved</span>
-        ) : r.summary_status ? (
-          <span className={r.verified ? "badge-ok" : "badge-warn"}>
-            {r.verified ? "Draft · checked" : "Draft · review"}
-          </span>
+        {historical ? (
+          <span className="faint">{r.personal_status}</span>
         ) : (
-          <span className="faint">on click</span>
+          <>
+            <VerifiedBadge n={r.verified_by} disputed={r.disputed} compact />{" "}
+            {r.summary_status === "approved" ? (
+              <span className="badge-ok">✓ approved</span>
+            ) : r.summary_status ? (
+              <span className={r.verified ? "badge-ok" : "badge-warn"}>
+                {r.verified ? "Draft · checked" : "Draft · review"}
+              </span>
+            ) : (
+              <span className="faint">on click</span>
+            )}
+          </>
         )}
       </td>
     </tr>
   );
 });
+
+export function HistoricalTriage({ caseId, query, sort, status }) {
+  const nb = useNotebook();
+  const navigate = useNavigate({ from: "/list" });
+  const q = query.trim();
+  const matches =
+    q.length >= 2 ? new Set(findHistoricalJudgments(nb.cases, q).map((hit) => hit.id)) : null;
+  const rows = nb.cases
+    .filter((judgment) =>
+      caseId
+        ? judgment.id === caseId
+        : (status === "All" ||
+            (judgment.status !== "awaiting" && nb.status(judgment.id) === status)) &&
+          (matches
+            ? matches.has(judgment.id)
+            : !q ||
+              [
+                judgment.title,
+                judgment.id,
+                judgment.sourceTitle ?? "",
+                ...judgment.summaries.de,
+                ...judgment.summaries.fr,
+              ].some((text) => text.toLowerCase().includes(q.toLowerCase()))),
+    )
+    .sort((a, b) => {
+      if (sort === "decision") return (b.decisionDate ?? "").localeCompare(a.decisionDate ?? "");
+      if (sort === "publication")
+        return (b.publicationDate ?? "").localeCompare(a.publicationDate ?? "");
+      return (b.relevance?.score ?? -1) - (a.relevance?.score ?? -1);
+    });
+
+  const updateFilters = (filters) => {
+    void navigate({
+      to: "/list",
+      search: { source: "local", q: query, sort, status, ...filters },
+      resetScroll: false,
+    });
+  };
+
+  return (
+    <section className="stack" aria-label="Historical judgments in Triage">
+      <div className="row spread">
+        <div>
+          <h2>Historical references</h2>
+          <p className="muted" role="status">
+            {rows.length} {rows.length === 1 ? "judgment" : "judgments"}
+          </p>
+        </div>
+        {caseId && (
+          <Link className="btn" to="/list" search={{ source: "local" }}>
+            Show all historical references
+          </Link>
+        )}
+      </div>
+      <div className="card">
+        {!caseId && (
+          <div className="row">
+            <input
+              type="search"
+              aria-label="Search historical judgments"
+              placeholder="Search historical judgments"
+              value={query}
+              onChange={(event) => updateFilters({ q: event.target.value })}
+            />
+            <label className="row">
+              Review status
+              <select
+                value={status}
+                onChange={(event) => updateFilters({ status: event.target.value })}
+              >
+                {["All", ...reviewStatuses].map((value) => (
+                  <option key={value}>{value}</option>
+                ))}
+              </select>
+            </label>
+            <label className="row">
+              Sort by
+              <select
+                value={sort}
+                onChange={(event) => updateFilters({ sort: event.target.value })}
+              >
+                <option value="relevance">Relevance</option>
+                <option value="decision">Decision date</option>
+                <option value="publication">Publication date</option>
+              </select>
+            </label>
+          </div>
+        )}
+        {sort === "publication" && (
+          <p className="faint mt-3">
+            {nb.cases.some((judgment) => judgment.publicationDate)
+              ? "Judgments without a publication date appear last."
+              : "Publication dates are unavailable. Showing relevance order."}
+          </p>
+        )}
+        {rows.length ? (
+          <table className="table">
+            <thead>
+              <tr>
+                {COLS.map(([key, label]) => (
+                  <th key={key}>{key === "summary_status" ? "Review status" : label}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((judgment) => (
+                <Row
+                  key={judgment.id}
+                  historical
+                  highlighted={Boolean(caseId)}
+                  onOpen={(id) => {
+                    nb.select(id);
+                    void navigate({ to: "/study", search: {} });
+                  }}
+                  r={{
+                    case_id: judgment.id,
+                    subject: judgment.title,
+                    decision_date: judgment.decisionDate,
+                    publication_date: judgment.publicationDate,
+                    score: judgment.relevance?.score,
+                    reason: judgment.relevance?.explanation,
+                    personal_status:
+                      judgment.status === "awaiting"
+                        ? "Awaiting processing"
+                        : nb.status(judgment.id),
+                  }}
+                />
+              ))}
+            </tbody>
+          </table>
+        ) : (
+          <div className="empty">
+            <p>{nb.ready ? "No matching judgments." : "Loading historical judgments…"}</p>
+            {nb.ready && q && (
+              <button type="button" className="btn mt-3" onClick={() => updateFilters({ q: "" })}>
+                Clear search
+              </button>
+            )}
+          </div>
+        )}
+      </div>
+    </section>
+  );
+}
 
 export default function Triage({ status, notify, onOpen, caseId, query, runRevision }) {
   const [win, setWin] = useState(() => {
@@ -259,7 +415,7 @@ export default function Triage({ status, notify, onOpen, caseId, query, runRevis
       <section className="card stack" aria-label="Triage search result">
         <div className="row spread">
           <h2>Triage · {caseId}</h2>
-          <Link className="btn" to="/list" search={{ source: "team" }}>
+          <Link className="btn" to="/list" search={{}}>
             Show all triage results
           </Link>
         </div>
@@ -306,7 +462,7 @@ export default function Triage({ status, notify, onOpen, caseId, query, runRevis
                   ? `${rows.length.toLocaleString("en-GB")} team matches for “${query}”`
                   : `Full-text search: “${query}”`}
               </p>
-              <Link className="btn sm" to="/list" search={{ source: "team" }}>
+              <Link className="btn sm" to="/list" search={{}}>
                 Clear search
               </Link>
             </div>

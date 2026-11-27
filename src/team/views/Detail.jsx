@@ -203,8 +203,8 @@ export default function Detail({ caseId, notify }) {
         <button className="btn" onClick={load}>
           Retry
         </button>{" "}
-        <Link to="/list" search={{ source: "team" }}>
-          Back to team triage
+        <Link to="/list" search={{}}>
+          Back to Triage
         </Link>
       </div>
     );
@@ -216,8 +216,8 @@ export default function Detail({ caseId, notify }) {
     <div className="stack">
       <div className="row spread">
         <div>
-          <Link to="/list" search={{ source: "team" }} className="faint">
-            ← Back to team triage
+          <Link to="/list" search={{}} className="faint">
+            ← Back to Triage
           </Link>
           <h2 style={{ marginTop: 6 }}>
             <span className="case" style={{ fontSize: 22 }}>

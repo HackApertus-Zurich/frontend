@@ -6,7 +6,7 @@ import AddRuling from "./views/AddRuling";
 import Detail from "./views/Detail";
 import Evaluation from "./views/Evaluation";
 import Settings from "./views/Settings";
-import Triage from "./views/Triage";
+import Triage, { HistoricalTriage } from "./views/Triage";
 import { DailyUpdate } from "./DailyUpdate";
 import "./styles.css";
 
@@ -23,10 +23,16 @@ export function TeamWorkspace({
   page,
   caseId = "",
   query = "",
+  historical = false,
+  historicalSort = "relevance",
+  historicalStatus = "All",
 }: {
   page: TeamPage;
   caseId?: string;
   query?: string;
+  historical?: boolean;
+  historicalSort?: "relevance" | "decision" | "publication";
+  historicalStatus?: string;
 }) {
   const navigate = useNavigate();
   const [status, setStatus] = useState<TeamStatus | null>(null);
@@ -73,24 +79,29 @@ export function TeamWorkspace({
   return (
     <main className="team-workspace">
       <header className="team-toolbar input-glass">
-        <nav aria-label="Team workspace" className="row">
-          {page === "triage" ? (
-            <Link
-              className="btn"
-              to="/list"
-              search={{ source: "local", ...(query ? { q: query } : {}) }}
-            >
-              {query ? "Historical matches" : "Historical library"}
+        {page === "triage" && (
+          <div className="row">
+            <label className="row">
+              Judgment source
+              <select
+                value={historical ? "local" : "team"}
+                onChange={(event) => {
+                  const source = event.target.value === "local" ? "local" : "team";
+                  void navigate({
+                    to: "/list",
+                    search: { source, ...(query ? { q: query } : {}) },
+                  });
+                }}
+              >
+                <option value="team">Team judgments</option>
+                <option value="local">Historical references</option>
+              </select>
+            </label>
+            <Link className="btn" to="/evaluation">
+              Evaluation
             </Link>
-          ) : (
-            <Link className="btn" to="/list" search={{ source: "team" }}>
-              Team triage
-            </Link>
-          )}
-          <Link className="btn" to="/evaluation" activeProps={{ className: "active" }}>
-            Evaluation
-          </Link>
-        </nav>
+          </div>
+        )}
         <div className="row team-session">
           <p className="faint" role="status">
             {connection === "unavailable"
@@ -114,9 +125,17 @@ export function TeamWorkspace({
       </header>
 
       {page === "settings" && <BackdropSettings />}
+      {page === "triage" && historical && (
+        <HistoricalTriage
+          caseId={caseId}
+          query={query}
+          sort={historicalSort}
+          status={historicalStatus}
+        />
+      )}
       {ready && (
         <>
-          {page === "triage" && !caseId && (
+          {page === "triage" && !historical && !caseId && (
             <DailyUpdate
               mode="status"
               running={Boolean(status?.jobs["daily"]?.running)}
@@ -124,7 +143,7 @@ export function TeamWorkspace({
               onRunFinished={() => setRunRevision((n) => n + 1)}
             />
           )}
-          {page === "triage" && (
+          {page === "triage" && !historical && (
             <Triage
               key={JSON.stringify([caseId, query])}
               status={status}

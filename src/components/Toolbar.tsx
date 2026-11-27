@@ -71,7 +71,7 @@ export function Toolbar() {
           <Button key={tab.to} asChild variant="ghost" className="nav-item">
             <Link
               to={tab.to}
-              search={tab.to === "/list" ? { source: "team" } : {}}
+              search={{}}
               activeOptions={{ exact: true, includeSearch: false }}
               activeProps={{ className: "nav-active" }}
             >
@@ -142,8 +142,9 @@ export function Toolbar() {
                   setIntakeError("This judgment is already in the library or intake queue.");
                   return;
                 }
+                const caseId = `NEW-${nb.cases.length + 1}`;
                 nb.addCase({
-                  id: `NEW-${nb.cases.length + 1}`,
+                  id: caseId,
                   title: normalized,
                   url: normalized,
                   status: "awaiting",
@@ -152,7 +153,7 @@ export function Toolbar() {
                 });
                 setUrl("");
                 setAddOpen(false);
-                void navigate({ to: "/list" });
+                void navigate({ to: "/list", search: { source: "local", caseId } });
               }}
               className="mt-3 flex gap-2"
             >
