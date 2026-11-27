@@ -29,8 +29,8 @@ import { isJudgmentUrl } from "@/data/historical";
 const tabs = [
   { to: "/", name: "Dashboard", icon: LayoutDashboard },
   { to: "/go", name: "Go", icon: Layers },
-  { to: "/study", name: "Study", icon: BookOpen },
   { to: "/list", name: "Triage", icon: List },
+  { to: "/study", name: "Summary", icon: BookOpen },
   { to: "/settings", name: "Settings", icon: Settings2 },
 ] as const;
 export function Toolbar() {

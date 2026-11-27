@@ -45,8 +45,8 @@ export function JudgmentSearch() {
   const results = [...(current?.page.hits ?? []), ...local.slice(0, 6)];
   const teamTotal = current?.page.total ?? 0;
   const destinations = [
-    { source: "team", count: teamTotal, label: "team results" },
-    { source: "local", count: local.length, label: "historical results" },
+    { source: "team", count: teamTotal, label: "Web dataset results" },
+    { source: "local", count: local.length, label: "reference data set results" },
   ] as const;
 
   function select(result: JudgmentHit) {
@@ -141,9 +141,9 @@ export function JudgmentSearch() {
           {(!current || current.failed || (!teamTotal && !local.length)) && (
             <p role="status" className="px-3 py-2 text-xs text-muted-foreground">
               {!current
-                ? "Searching team judgments…"
+                ? "Searching Web dataset…"
                 : current.failed
-                  ? "Team search is unavailable. Historical library results are still available."
+                  ? "Web dataset search is unavailable. Reference data set results are still available."
                   : "No matching judgments."}
             </p>
           )}

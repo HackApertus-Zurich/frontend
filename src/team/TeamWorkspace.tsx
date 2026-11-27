@@ -1,3 +1,5 @@
+import type { SummaryLayout } from "@/components/StudySummary";
+import type { StudyPane } from "@/components/StudyPanes";
 import { BackdropSettings } from "@/components/BackdropSettings";
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
@@ -26,6 +28,10 @@ export function TeamWorkspace({
   historical = false,
   historicalSort = "relevance",
   historicalStatus = "All",
+  studyView = "notebook",
+  onStudyViewChange,
+  summaryLayout = "both",
+  onSummaryLayoutChange,
 }: {
   page: TeamPage;
   caseId?: string;
@@ -33,6 +39,10 @@ export function TeamWorkspace({
   historical?: boolean;
   historicalSort?: "relevance" | "decision" | "publication";
   historicalStatus?: string;
+  studyView?: StudyPane;
+  onStudyViewChange?: (view: StudyPane) => void;
+  summaryLayout?: SummaryLayout;
+  onSummaryLayoutChange?: (layout: SummaryLayout) => void;
 }) {
   const navigate = useNavigate();
   const [status, setStatus] = useState<TeamStatus | null>(null);
@@ -103,10 +113,10 @@ export function TeamWorkspace({
 
   return (
     <main
-      className={page === "settings" ? "team-workspace settings-workspace" : "team-workspace"}
+      className={`team-workspace${page === "settings" ? " settings-workspace" : ""}${page === "detail" ? " study-workspace" : ""}`}
       aria-label={page === "settings" ? "Settings" : undefined}
     >
-      {page !== "settings" && (
+      {page !== "settings" && page !== "detail" && (
         <header className="team-toolbar input-glass">
           {page === "triage" && (
             <div className="row">
@@ -122,8 +132,8 @@ export function TeamWorkspace({
                     });
                   }}
                 >
-                  <option value="team">Team judgments</option>
-                  <option value="local">Historical references</option>
+                  <option value="team">Web dataset</option>
+                  <option value="local">Reference data set</option>
                 </select>
               </label>
               <Link className="btn" to="/evaluation">
@@ -189,9 +199,22 @@ export function TeamWorkspace({
               runRevision={runRevision}
             />
           )}
-          {page === "detail" && <Detail key={caseId} caseId={caseId} notify={notify} />}
           {page === "intake" && <AddRuling notify={notify} onOpen={openCase} />}
           {page === "evaluation" && <Evaluation status={status} notify={notify} />}
+        </>
+      )}
+      {page === "detail" && (
+        <>
+          <Detail
+            key={caseId}
+            caseId={caseId}
+            notify={notify}
+            view={studyView}
+            setView={onStudyViewChange}
+            layout={summaryLayout}
+            setLayout={onSummaryLayoutChange}
+          />
+          <div className="team-toolbar input-glass mt-5">{session}</div>
         </>
       )}
       {message && (

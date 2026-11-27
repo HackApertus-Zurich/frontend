@@ -28,7 +28,7 @@ export const Route = createFileRoute("/list")({
       ...(sort === "relevance" || sort === "decision" || sort === "publication" ? { sort } : {}),
     };
   },
-  head: () => pageHead("Triage", "Review team judgments and historical references."),
+  head: () => pageHead("Triage", "Review judgments from the Web dataset and Reference data set."),
   component: ListPage,
 });
 

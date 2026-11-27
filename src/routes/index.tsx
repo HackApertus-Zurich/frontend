@@ -64,7 +64,7 @@ function Dashboard() {
         <section className="input-glass dashboard-source">
           <div className="flex items-center justify-between gap-3 text-xs">
             <span>YOUR WORKSPACE</span>
-            <span className="demo-label">Historical judgments</span>
+            <span className="demo-label">Reference data set</span>
           </div>
           <h1 className="mt-9 text-4xl font-normal">
             A clearer
@@ -76,7 +76,7 @@ function Dashboard() {
               <span className="input-icon">
                 <FileText className="size-4" />
               </span>
-              <span>Historical references</span>
+              <span>Reference data set</span>
               <span className="ml-auto">{nb.cases.length}</span>
             </Link>
             <Link to="/study" className="input-row">
@@ -207,7 +207,7 @@ function Dashboard() {
               </span>
               <Button asChild className="rounded-full px-3 text-xs">
                 <Link to="/study" search={featured ? { caseId: featured.case_id } : {}}>
-                  Study <ArrowUpRight />
+                  Open in Summary <ArrowUpRight />
                 </Link>
               </Button>
             </div>

@@ -65,7 +65,7 @@ function Go() {
           <span>{saved} saved to study</span>
         </div>
         <p className="mt-5 text-[10px] text-muted-foreground">
-          Historical judgments · Demo relevance scores
+          Reference data set · Demo relevance scores
         </p>
       </section>
       <section
@@ -124,7 +124,7 @@ function Go() {
               </Button>
               <Button asChild variant="ghost">
                 <Link to="/study" onClick={() => nb.select(c.id)}>
-                  Study case <ArrowUpRight />
+                  Open in Summary <ArrowUpRight />
                 </Link>
               </Button>
               <Button
@@ -148,7 +148,7 @@ function Go() {
             <div className="mt-7 flex flex-wrap gap-3">
               <Button asChild>
                 <Link to="/study">
-                  Study <ArrowRight />
+                  Open in Summary <ArrowRight />
                 </Link>
               </Button>
             </div>

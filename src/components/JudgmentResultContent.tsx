@@ -4,7 +4,7 @@ export function JudgmentResultContent({ hit }: { hit: JudgmentHit }) {
   return (
     <>
       <span className="block font-mono text-xs text-muted-foreground">
-        {hit.id} · {hit.team ? "Team" : "Historical library"}
+        {hit.id} · {hit.team ? "Web dataset" : "Reference data set"}
       </span>
       <span className="block">{hit.title ?? "Federal Supreme Court judgment"}</span>
       {hit.excerpt && (

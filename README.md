@@ -1,6 +1,6 @@
 # Suva Case Law Notebook
 
-Frontend for the Hack Apertus Zürich Suva challenge. The Dashboard, Go queue and historical notebook run locally. Team triage, team judgment details, intake, evaluation and settings use the Urteilsradar API.
+Frontend for the Hack Apertus Zürich Suva challenge. The Dashboard, Go queue and historical notebook run locally. Web dataset triage and judgment details, intake, evaluation and settings use the Urteilsradar API.
 
 ## Local development
 

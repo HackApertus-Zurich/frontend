@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { BookOpen, Check, Sparkles, Undo2 } from "lucide-react";
 import type { CaseRecord, Lang } from "@/data/cases";
 import {
@@ -11,6 +11,7 @@ import {
   type UndoEntry,
 } from "@/lib/notebook";
 import { suggestRevision, type Suggestion } from "@/lib/apertus";
+import { StudySummary, StudySummaryTexts, type SummaryLayout } from "@/components/StudySummary";
 import { Button } from "@/components/ui/button";
 
 function AutoText({
@@ -80,33 +81,61 @@ import type { Passage } from "@/lib/evidence";
 export function NotebookPane({
   c,
   cs,
-  lang,
+  lang: activeLang,
   setLang,
+  layout,
+  setLayout,
   update,
   onSource,
   onEvidence,
+  children,
 }: {
   c: CaseRecord;
   cs: CaseState;
   lang: Lang;
   setLang: (l: Lang) => void;
+  layout: SummaryLayout;
+  setLayout: (layout: SummaryLayout) => void;
+  children?: ReactNode;
   update: (s: CaseState) => void;
   onEvidence?: (evidence: Passage[]) => void;
   onSource: (id: string) => void;
 }) {
-  const [sel, setSel] = useState(0);
+  const [selection, setSelection] = useState({ de: 0, fr: 0 });
+  const [edits, setEdits] = useState<Record<Lang, Record<number, string>> | null>(null);
   const [instruction, setInstruction] = useState("");
   const [pending, setPending] = useState<{ lang: Lang; index: number; s: Suggestion } | null>(null);
   const [loading, setLoading] = useState(false);
   const [undo, setUndo] = useState<UndoEntry | null>(null);
   const [showRef, setShowRef] = useState(false);
-  useEffect(() => {
-    setSel(0);
-    setPending(null);
-    setUndo(null);
-  }, [c.id]);
+  const lang = layout === "both" ? activeLang : layout;
+  const sel = selection[lang];
   const draft = cs.drafts[lang];
   const awaiting = c.status === "awaiting";
+
+  const changeText = (language: Lang, index: number, text: string) => {
+    setEdits(
+      (current) => current && { ...current, [language]: { ...current[language], [index]: text } },
+    );
+  };
+
+  const acceptEdits = () => {
+    if (!edits) return;
+    let updated = cs;
+    for (const language of ["de", "fr"] as const) {
+      for (const [index, text] of Object.entries(edits[language])) {
+        const paragraph = Number(index);
+        if (text !== cs.drafts[language].paragraphs[paragraph]) {
+          updated = editParagraph(updated, language, paragraph, text);
+        }
+      }
+    }
+    if (updated !== cs) {
+      update(updated);
+      setUndo(null);
+    }
+    setEdits(null);
+  };
 
   const ask = async () => {
     setLoading(true);
@@ -114,7 +143,13 @@ export function NotebookPane({
       setPending({
         lang,
         index: sel,
-        s: await suggestRevision(c, lang, sel, draft.paragraphs[sel] ?? "", instruction),
+        s: await suggestRevision(
+          c,
+          lang,
+          sel,
+          edits?.[lang][sel] ?? draft.paragraphs[sel] ?? "",
+          instruction,
+        ),
       });
     } finally {
       setLoading(false);
@@ -122,136 +157,148 @@ export function NotebookPane({
   };
 
   return (
-    <div className="mx-auto flex min-h-full max-w-[40rem] flex-col px-5 py-7 md:px-8 md:py-8">
-      <div className="flex flex-wrap items-center gap-3">
-        <Segmented
-          label="Summary language"
-          value={lang}
-          onChange={setLang}
-          options={[
-            { v: "de", l: "DE" },
-            { v: "fr", l: "FR" },
-          ]}
-        />
-        <span
-          data-testid="draft-status"
-          className={`glass-chip rounded-full px-3 py-1.5 text-xs font-semibold ${draft.reviewed ? "text-accent" : "text-muted-foreground"}`}
-        >
-          {statusLabel(draft)}
+    <StudySummary
+      layout={layout}
+      onLayoutChange={(value) => {
+        setLayout(value);
+        if (value !== "both") setLang(value);
+      }}
+      status={
+        <span data-testid="draft-status" className="text-xs text-muted-foreground">
+          · {statusLabel(draft)}
         </span>
+      }
+      onEdit={() => setEdits({ de: {}, fr: {} })}
+      editActions={edits ? { accept: acceptEdits, cancel: () => setEdits(null) } : undefined}
+    >
+      {awaiting && (
+        <p className="mt-3 text-sm text-muted-foreground">
+          Awaiting processing. You can write a summary manually.
+        </p>
+      )}
+      <StudySummaryTexts
+        layout={layout}
+        renderText={(textLang) => {
+          const textDraft = cs.drafts[textLang];
+          return (
+            <div className="space-y-2">
+              {textDraft.paragraphs.map((p, i) => (
+                <div key={i}>
+                  {edits ? (
+                    <AutoText
+                      label={`Summary paragraph ${i + 1}`}
+                      value={edits[textLang][i] ?? p}
+                      selected={lang === textLang && sel === i}
+                      onFocus={() => {
+                        setLang(textLang);
+                        setSelection((previous) => ({ ...previous, [textLang]: i }));
+                      }}
+                      onChange={(v) => changeText(textLang, i, v)}
+                    />
+                  ) : (
+                    <p className="whitespace-pre-wrap break-words text-sm leading-6">{p}</p>
+                  )}
+                  {(c.sources[textLang][i] ?? []).length > 0 && (
+                    <div className="flex gap-1.5 px-3 pt-1.5">
+                      {(c.sources[textLang][i] ?? []).map((s) => (
+                        <Button
+                          variant="glass"
+                          key={s}
+                          onClick={() => onSource(s)}
+                          className="h-auto rounded-full px-2.5 py-0.5 text-xs font-semibold text-accent hover:bg-highlight"
+                        >
+                          ¶ {s}
+                        </Button>
+                      ))}
+                    </div>
+                  )}
+                  {textDraft.evidence?.[i]?.length ? (
+                    <Button
+                      variant="glass"
+                      onClick={() => onEvidence?.(textDraft.evidence?.[i] ?? [])}
+                    >
+                      Show source passages
+                    </Button>
+                  ) : null}
+                  {pending && pending.lang === textLang && pending.index === i && (
+                    <div
+                      className="glass-panel panel-blush mt-3 rounded-3xl p-5"
+                      role="region"
+                      aria-label="Apertus proposal"
+                    >
+                      <p className="text-[0.65rem] font-bold uppercase tracking-[0.16em] text-accent">
+                        {pending.s.demo ? "Demo suggestion" : "Apertus suggestion"}
+                      </p>
+                      <p className="mt-2 font-sans leading-7">{pending.s.text}</p>
+                      {pending.s.sources.length > 0 && (
+                        <div className="mt-3 flex gap-1.5">
+                          {pending.s.sources.map((s) => (
+                            <Button
+                              variant="glass"
+                              key={s}
+                              onClick={() => onSource(s)}
+                              className="h-auto rounded-full px-2.5 py-0.5 text-xs font-semibold text-accent"
+                            >
+                              ¶ {s}
+                            </Button>
+                          ))}
+                        </div>
+                      )}
+                      <div className="mt-4 flex gap-2 text-sm">
+                        <Button
+                          onClick={() => {
+                            if (edits) {
+                              changeText(textLang, i, pending.s.text);
+                            } else {
+                              const result = applySuggestion(cs, textLang, i, pending.s.text);
+                              update(result.state);
+                              setUndo(result.undo);
+                            }
+                            setPending(null);
+                          }}
+                          className="primary-control rounded-full px-4 py-2 font-semibold"
+                        >
+                          Apply suggestion
+                        </Button>
+                        <Button
+                          variant="glass"
+                          onClick={() => setPending(null)}
+                          className="rounded-full px-4 py-2 hover:bg-secondary"
+                        >
+                          Dismiss
+                        </Button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+          );
+        }}
+      />
+      <div className="mt-4 flex flex-wrap items-center gap-2">
         <Button
-          variant="glass"
-          onClick={() => setShowRef((v) => !v)}
+          variant="outline"
+          size="sm"
+          onClick={() => setShowRef((value) => !value)}
           aria-pressed={showRef}
-          className="ml-auto inline-flex items-center gap-1.5 rounded-full px-3 py-2 text-sm text-muted-foreground hover:text-foreground"
         >
           <BookOpen className="size-4" /> Reference
         </Button>
       </div>
-      {draft.author === "reference" && !awaiting && (
-        <p className="mt-4 text-xs leading-5 text-muted-foreground">
-          Starting point: Suva reference summary (human-written). Edit freely.
-        </p>
-      )}
       {showRef && (
-        <aside
-          className="soft-control mt-5 rounded-3xl bg-secondary/40 px-5 py-4 text-sm"
-          lang={lang}
-        >
-          <p className="mb-2 text-[0.65rem] font-bold uppercase tracking-[0.16em] text-muted-foreground">
-            Suva reference · {lang.toUpperCase()}
-          </p>
-          {c.summaries[lang].map((p, i) => (
-            <p key={i} className="mt-2 font-sans leading-6">
-              {p || "—"}
-            </p>
-          ))}
-        </aside>
+        <StudySummaryTexts
+          layout={layout}
+          renderText={(textLang) => (
+            <div className="space-y-2 text-sm leading-6">
+              <p className="font-semibold">Suva reference</p>
+              {c.summaries[textLang].map((paragraph, index) => (
+                <p key={index}>{paragraph}</p>
+              ))}
+            </div>
+          )}
+        />
       )}
-
-      <div className="mt-5 flex-1 space-y-2" lang={lang}>
-        {awaiting && (
-          <p className="text-sm text-muted-foreground">
-            Awaiting processing. You can write a summary manually.
-          </p>
-        )}
-        {draft.paragraphs.map((p, i) => (
-          <div key={i}>
-            <AutoText
-              label={`Summary paragraph ${i + 1}`}
-              value={p}
-              selected={sel === i}
-              onFocus={() => setSel(i)}
-              onChange={(v) => update(editParagraph(cs, lang, i, v))}
-            />
-            {(c.sources[lang][i] ?? []).length > 0 && (
-              <div className="flex gap-1.5 px-3 pt-1.5">
-                {(c.sources[lang][i] ?? []).map((s) => (
-                  <Button
-                    variant="glass"
-                    key={s}
-                    onClick={() => onSource(s)}
-                    className="h-auto rounded-full px-2.5 py-0.5 text-xs font-semibold text-accent hover:bg-highlight"
-                  >
-                    ¶ {s}
-                  </Button>
-                ))}
-              </div>
-            )}
-            {draft.evidence?.[i]?.length ? (
-              <Button variant="glass" onClick={() => onEvidence?.(draft.evidence?.[i] ?? [])}>
-                Show source passages
-              </Button>
-            ) : null}
-            {pending && pending.lang === lang && pending.index === i && (
-              <div
-                className="glass-panel panel-blush mt-3 rounded-3xl p-5"
-                role="region"
-                aria-label="Apertus proposal"
-              >
-                <p className="text-[0.65rem] font-bold uppercase tracking-[0.16em] text-accent">
-                  {pending.s.demo ? "Demo suggestion" : "Apertus suggestion"}
-                </p>
-                <p className="mt-2 font-sans leading-7">{pending.s.text}</p>
-                {pending.s.sources.length > 0 && (
-                  <div className="mt-3 flex gap-1.5">
-                    {pending.s.sources.map((s) => (
-                      <Button
-                        variant="glass"
-                        key={s}
-                        onClick={() => onSource(s)}
-                        className="h-auto rounded-full px-2.5 py-0.5 text-xs font-semibold text-accent"
-                      >
-                        ¶ {s}
-                      </Button>
-                    ))}
-                  </div>
-                )}
-                <div className="mt-4 flex gap-2 text-sm">
-                  <Button
-                    onClick={() => {
-                      const r = applySuggestion(cs, lang, i, pending.s.text);
-                      update(r.state);
-                      setUndo(r.undo);
-                      setPending(null);
-                    }}
-                    className="primary-control rounded-full px-4 py-2 font-semibold"
-                  >
-                    Apply suggestion
-                  </Button>
-                  <Button
-                    variant="glass"
-                    onClick={() => setPending(null)}
-                    className="rounded-full px-4 py-2 hover:bg-secondary"
-                  >
-                    Dismiss
-                  </Button>
-                </div>
-              </div>
-            )}
-          </div>
-        ))}
-      </div>
 
       <label className="mt-8 block text-[0.65rem] font-bold uppercase tracking-[0.16em] text-muted-foreground">
         Notes
@@ -278,7 +325,7 @@ export function NotebookPane({
         >
           <Sparkles className="size-4" /> {loading ? "Thinking…" : "Suggest revision"}
         </Button>
-        {undo && undo.lang === lang && (
+        {!edits && undo && undo.lang === lang && (
           <Button
             variant="glass"
             onClick={() => {
@@ -293,12 +340,13 @@ export function NotebookPane({
         <Button
           variant="glass"
           onClick={() => update(markReviewed(cs, lang))}
-          disabled={draft.reviewed}
+          disabled={Boolean(edits) || draft.reviewed}
           className="inline-flex items-center gap-1.5 rounded-full px-3 py-2 disabled:opacity-50"
         >
           <Check className="size-4" /> Mark reviewed
         </Button>
       </div>
-    </div>
+      {children}
+    </StudySummary>
   );
 }

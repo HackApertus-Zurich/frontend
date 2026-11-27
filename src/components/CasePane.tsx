@@ -1,7 +1,11 @@
 import { ExternalLink } from "lucide-react";
+import { useEffect, useState } from "react";
 import type { CaseRecord } from "@/data/cases";
 
 import type { Passage } from "@/lib/evidence";
+import { api } from "@/team/api.js";
+
+type RulingScore = { case_id: string; score: number | null; reason: string | null };
 
 const fmt = (d: string) =>
   new Date(d).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
@@ -17,6 +21,33 @@ export function CasePane({
   passages?: Passage[];
   onExcerpt?: (text: string, passages: Passage[]) => void;
 }) {
+  const [result, setResult] = useState<{ id: string; ruling: RulingScore | null }>();
+  const caseId = c.id;
+
+  useEffect(() => {
+    const request = new AbortController();
+    const query = new URLSearchParams({ case_id: caseId });
+    api
+      .get(`/api/rulings?${query}`, request.signal)
+      .then((rulings: RulingScore[]) => {
+        if (!request.signal.aborted) {
+          setResult({
+            id: caseId,
+            ruling: rulings.find((ruling) => ruling.case_id === caseId) ?? null,
+          });
+        }
+      })
+      .catch(() => {
+        if (!request.signal.aborted) setResult({ id: caseId, ruling: null });
+      });
+    return () => request.abort();
+  }, [caseId]);
+
+  const loading = result?.id !== caseId;
+  const ruling = loading ? null : result.ruling;
+  const score =
+    typeof ruling?.score === "number" && Number.isFinite(ruling.score) ? ruling.score : null;
+
   const readSelection = (container: HTMLElement) => {
     const selection = window.getSelection();
     const text = selection?.toString().trim();
@@ -47,70 +78,74 @@ export function CasePane({
   };
   return (
     <article className="mx-auto max-w-2xl px-6 py-7 md:px-8 md:py-9">
-      <p className="glass-chip inline-flex rounded-full px-3 py-1 text-[0.65rem] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
-        {c.status === "awaiting" ? "Intake queue" : "Historical reference dataset"}
-      </p>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <p className="glass-chip inline-flex rounded-full px-3 py-1 text-[0.65rem] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+          {c.status === "awaiting" ? "Intake queue" : "Reference data set"}
+        </p>
+        {c.url && (
+          <a
+            href={c.url}
+            target="_blank"
+            rel="noreferrer"
+            className="soft-control ml-auto inline-flex items-center gap-2 rounded-full px-4 py-2.5 text-sm font-medium hover:bg-secondary"
+          >
+            Open original judgment <ExternalLink className="size-4 shrink-0" aria-hidden="true" />
+          </a>
+        )}
+      </div>
       <p className="mt-6 font-mono text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground">
         {c.id}
       </p>
       <h1 className="mt-2 font-display text-[2rem] font-medium leading-[1.08] tracking-[-0.035em] md:text-[2.65rem]">
         {c.title}
       </h1>
-      <dl className="mt-6 flex flex-wrap gap-3 text-sm">
-        {c.decisionDate && (
-          <div className="soft-control rounded-2xl px-4 py-3">
-            <dt className="text-xs text-muted-foreground">Decision date</dt>
-            <dd className="mt-0.5 font-medium">{fmt(c.decisionDate)}</dd>
-          </div>
-        )}
-        {c.publicationDate && (
-          <div className="soft-control rounded-2xl px-4 py-3">
-            <dt className="text-xs text-muted-foreground">Published</dt>
-            <dd className="mt-0.5 font-medium">{fmt(c.publicationDate)}</dd>
-          </div>
-        )}
-      </dl>
-      {c.url && (
-        <a
-          href={c.url}
-          target="_blank"
-          rel="noreferrer"
-          className="soft-control mt-5 inline-flex items-center gap-2 rounded-full px-4 py-2.5 text-sm font-medium hover:bg-secondary"
-        >
-          Open original judgment <ExternalLink className="size-4" />
-        </a>
+      {(c.decisionDate || c.publicationDate) && (
+        <p className="mt-4 text-sm text-muted-foreground">
+          {c.decisionDate && (
+            <>
+              Decided <time dateTime={c.decisionDate}>{fmt(c.decisionDate)}</time>
+            </>
+          )}
+          {c.decisionDate && c.publicationDate && " · "}
+          {c.publicationDate && (
+            <>
+              Published <time dateTime={c.publicationDate}>{fmt(c.publicationDate)}</time>
+            </>
+          )}
+        </p>
       )}
-      {c.relevance && (
-        <section className="mt-8 border-t border-border pt-5">
-          <div className="flex items-baseline justify-between gap-4">
-            <h2 className="text-sm font-bold">Relevance to Suva</h2>
-            {c.relevance.score !== undefined && (
-              <span className="text-sm">
-                <span className="font-display text-3xl font-medium text-accent">
-                  {c.relevance.score}
-                </span>
-                /100
-                {c.relevance.demoScore && (
-                  <span className="ml-2 text-xs text-muted-foreground">Demo score</span>
-                )}
-              </span>
+      <section className="mt-8 border-t border-border pt-5">
+        <div className="flex items-baseline justify-between gap-4">
+          <h2 className="text-sm font-bold">Relevance to Suva</h2>
+          {score !== null && (
+            <span className="text-xs text-muted-foreground">
+              <span className="font-display text-3xl font-medium text-accent">{score}</span>
+              /100
+            </span>
+          )}
+        </div>
+        {score === null ? (
+          <p className="mt-2 text-sm text-muted-foreground" role="status">
+            {loading ? "Loading relevance score…" : "Relevance score unavailable."}
+          </p>
+        ) : (
+          <>
+            {ruling?.reason && (
+              <p className="mt-2 text-sm leading-6 text-muted-foreground">{ruling.reason}</p>
             )}
-          </div>
-          <p className="mt-2 text-sm leading-6 text-muted-foreground">{c.relevance.explanation}</p>
-          {c.relevance.score !== undefined && (
             <div
               className="score-track mt-5"
               role="meter"
-              aria-label="Demo relevance score"
+              aria-label="Relevance score"
               aria-valuemin={0}
               aria-valuemax={100}
-              aria-valuenow={c.relevance.score}
+              aria-valuenow={score}
             >
-              <span className="score-thumb" style={{ left: `${c.relevance.score}%` }} />
+              <span className="score-thumb" style={{ left: `${score}%` }} />
             </div>
-          )}
-        </section>
-      )}
+          </>
+        )}
+      </section>
       <section className="mt-8 border-t border-border pt-5">
         <h2 className="text-sm font-bold">Judgment</h2>
         {c.judgment?.some((p) => p.heading) && (
@@ -126,7 +161,9 @@ export function CasePane({
                     document.getElementById(`para-${p.id}`)?.scrollIntoView({ block: "start" })
                   }
                 >
-                  {p.heading}
+                  <span lang={c.sourceLanguage ?? "und"} translate="no">
+                    {p.heading}
+                  </span>
                 </button>
               ))}
           </nav>
@@ -134,7 +171,6 @@ export function CasePane({
         {c.judgment ? (
           <div
             className="mt-3 space-y-1 font-sans text-[1rem] leading-7"
-            lang={c.sourceLanguage}
             onPointerUp={(event) => readSelection(event.currentTarget)}
             onKeyUp={(event) => {
               if (event.shiftKey) readSelection(event.currentTarget);
@@ -174,7 +210,11 @@ export function CasePane({
                   <span className="mr-2 font-sans text-xs font-bold text-accent" aria-hidden="true">
                     {p.id}
                   </span>
-                  <span className={p.heading ? "font-bold" : undefined}>
+                  <span
+                    className={p.heading ? "whitespace-pre-wrap font-bold" : "whitespace-pre-wrap"}
+                    lang={c.sourceLanguage ?? "und"}
+                    translate="no"
+                  >
                     {edges.slice(1).map((end, i) => {
                       const from = edges[i] ?? 0;
                       const text = p.text.slice(from, end);

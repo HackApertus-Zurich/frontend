@@ -152,17 +152,17 @@ export function HistoricalTriage({ caseId, query, sort, status }) {
   };
 
   return (
-    <section className="stack" aria-label="Historical judgments in Triage">
+    <section className="stack" aria-label="Reference data set in Triage">
       <div className="row spread">
         <div>
-          <h2>Historical references</h2>
+          <h2>Reference data set</h2>
           <p className="muted" role="status">
             {rows.length} {rows.length === 1 ? "judgment" : "judgments"}
           </p>
         </div>
         {caseId && (
           <Link className="btn" to="/list" search={{ source: "local" }}>
-            Show all historical references
+            Show full reference data set
           </Link>
         )}
       </div>
@@ -171,8 +171,8 @@ export function HistoricalTriage({ caseId, query, sort, status }) {
           <div className="row">
             <input
               type="search"
-              aria-label="Search historical judgments"
-              placeholder="Search historical judgments"
+              aria-label="Search reference data set"
+              placeholder="Search reference data set"
               value={query}
               onChange={(event) => updateFilters({ q: event.target.value })}
             />
@@ -244,7 +244,7 @@ export function HistoricalTriage({ caseId, query, sort, status }) {
           </table>
         ) : (
           <div className="empty">
-            <p>{nb.ready ? "No matching judgments." : "Loading historical judgments…"}</p>
+            <p>{nb.ready ? "No matching judgments." : "Loading reference data set…"}</p>
             {nb.ready && q && (
               <button type="button" className="btn mt-3" onClick={() => updateFilters({ q: "" })}>
                 Clear search
@@ -514,7 +514,7 @@ export default function Triage({ status, notify, onOpen, caseId, query, runRevis
           <div className="row search-row">
             <input
               type="search"
-              aria-label="Search team judgments"
+              aria-label="Search Web dataset"
               className="search"
               placeholder={query ? "Filter matching rows…" : "Search: ruling, topic, keyword…"}
               value={q}
@@ -539,7 +539,7 @@ export default function Triage({ status, notify, onOpen, caseId, query, runRevis
               </button>
             )}
             <select
-              aria-label="Sort team judgments"
+              aria-label="Sort Web dataset judgments"
               className="mobile-sort"
               value={sort.join(":")}
               onChange={(e) => {
