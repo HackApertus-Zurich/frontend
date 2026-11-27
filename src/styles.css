@@ -396,6 +396,45 @@
   flex-direction: column;
   min-width: 0;
 }
+.dashboard-signature {
+  position: relative;
+  isolation: isolate;
+  align-self: flex-end;
+  width: 8.5rem;
+  height: 4.25rem;
+  margin-top: 0.75rem;
+}
+.signature-suva {
+  position: absolute;
+  top: 0.3rem;
+  left: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  color: var(--muted-foreground);
+  font-size: 0.875rem;
+}
+.signature-sss {
+  position: absolute;
+  right: 0.15rem;
+  bottom: 0.45rem;
+  display: grid;
+  justify-items: center;
+  transform: rotate(-12deg);
+  color: oklch(0.45 0.13 46);
+}
+.signature-sss strong {
+  font-size: 2.6rem;
+  font-weight: 800;
+  line-height: 0.95;
+  letter-spacing: -0.075em;
+}
+.signature-sss small {
+  margin-top: 0.15rem;
+  font-size: 0.63rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
 .relevance-art {
   width: 190px;
   height: 190px;
