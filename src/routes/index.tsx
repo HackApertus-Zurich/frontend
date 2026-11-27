@@ -116,6 +116,9 @@ function Dashboard() {
               Supreme Court
             </p>
           </div>
+          <div className="mt-12 flex items-center gap-2 text-xs">
+            <Sparkles className="size-5" /> Suva
+          </div>
         </div>
         <div className="output-content">
           <div className="text-right text-[10px] text-muted-foreground">
@@ -158,15 +161,6 @@ function Dashboard() {
                 </Link>
               </Button>
             </div>
-          </div>
-          <div className="dashboard-signature">
-            <span className="signature-suva">
-              <Sparkles aria-hidden="true" className="size-4" /> Suva
-            </span>
-            <span className="signature-sss">
-              <strong>Sss.</strong>
-              <small>Scan.Score.Summarise.</small>
-            </span>
           </div>
         </div>
       </section>
