@@ -7,6 +7,7 @@ import Detail from "./views/Detail";
 import Evaluation from "./views/Evaluation";
 import Settings from "./views/Settings";
 import Triage from "./views/Triage";
+import { DailyUpdate } from "./DailyUpdate";
 import "./styles.css";
 
 type TeamStatus = {
@@ -35,6 +36,7 @@ export function TeamWorkspace({
   const [message, notify] = useState("");
   const [user, setName] = useState("");
   const [ready, setReady] = useState(false);
+  const [settingsRevision, setSettingsRevision] = useState(0);
 
   useEffect(() => {
     let active = true;
@@ -113,6 +115,13 @@ export function TeamWorkspace({
       {page === "settings" && <BackdropSettings />}
       {ready && (
         <>
+          {page === "triage" && !caseId && (
+            <DailyUpdate
+              mode="status"
+              running={Boolean(status?.jobs["daily"]?.running)}
+              notify={notify}
+            />
+          )}
           {page === "triage" && (
             <Triage
               key={JSON.stringify([caseId, query])}
@@ -125,7 +134,18 @@ export function TeamWorkspace({
           )}
           {page === "detail" && <Detail key={caseId} caseId={caseId} notify={notify} />}
           {page === "intake" && <AddRuling notify={notify} onOpen={openCase} />}
-          {page === "settings" && <Settings notify={notify} />}
+          {page === "settings" && (
+            <>
+              <DailyUpdate
+                mode="settings"
+                running={Boolean(status?.jobs["daily"]?.running)}
+                rulingCount={status?.rulings}
+                notify={notify}
+                onSettingsSaved={() => setSettingsRevision((n) => n + 1)}
+              />
+              <Settings notify={notify} dailySettingsRevision={settingsRevision} />
+            </>
+          )}
           {page === "evaluation" && <Evaluation status={status} notify={notify} />}
         </>
       )}

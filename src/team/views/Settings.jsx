@@ -160,7 +160,7 @@ function WeightsCard({ s, notify, reload }) {
   );
 }
 
-export default function Settings({ notify }) {
+export default function Settings({ notify, dailySettingsRevision }) {
   const [s, setS] = useState(null);
   const [prompt, setPrompt] = useState("triage_system.md");
   const [kw, setKw] = useState("");
@@ -177,6 +177,20 @@ export default function Settings({ notify }) {
   useEffect(() => {
     load();
   }, []);
+  useEffect(() => {
+    if (!dailySettingsRevision) return;
+    const request = new AbortController();
+    api
+      .get("/api/settings", request.signal)
+      .then((next) => {
+        if (!request.signal.aborted)
+          setS((current) => current && { ...current, history: next.history });
+      })
+      .catch((error) => {
+        if (!request.signal.aborted) notify(error.message);
+      });
+    return () => request.abort();
+  }, [dailySettingsRevision]);
   if (!s) return <div className="card empty">Loading…</div>;
   const set = (k, v) => setS({ ...s, [k]: v });
 

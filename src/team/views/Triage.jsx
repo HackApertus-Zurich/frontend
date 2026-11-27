@@ -36,6 +36,11 @@ const Row = memo(function Row({ r, onOpen, highlighted = false }) {
           >
             {r.case_id}
           </a>
+          {r.is_new && (
+            <span className="new-ruling" title="Arrived with a recent daily update">
+              New
+            </span>
+          )}
         </div>
         <div className="faint">{r.legal_field || r.language?.toUpperCase() || ""}</div>
         {r.suva_party && <span className="tag">Suva is party</span>}
@@ -171,11 +176,12 @@ export default function Triage({ status, notify, onOpen, caseId, query }) {
   }, [running, win, query]);
 
   const counts = useMemo(() => {
-    const c = { high: 0, moderate: 0, low: 0, edge: 0, verified: 0 };
+    const c = { high: 0, moderate: 0, low: 0, edge: 0, verified: 0, new: 0 };
     (rows || []).forEach((r) => {
       if (r.tier) c[r.tier] = (c[r.tier] || 0) + 1;
       if (r.edge && r.tier !== "low") c.edge++;
       if (r.verified_by > 0) c.verified++;
+      if (r.is_new) c.new++;
     });
     return c;
   }, [rows]);
@@ -188,7 +194,9 @@ export default function Triage({ status, notify, onOpen, caseId, query }) {
           ? r.edge && r.tier !== "low"
           : tier === "verified"
             ? r.verified_by > 0
-            : r.tier === tier),
+            : tier === "new"
+              ? r.is_new
+              : r.tier === tier),
     );
     if (from) v = v.filter((r) => (r.decision_date || "") >= from);
     if (to) v = v.filter((r) => (r.decision_date || "") <= to);
@@ -322,7 +330,7 @@ export default function Triage({ status, notify, onOpen, caseId, query }) {
         </div>
       </div>
 
-      <div className="grid g6" style={{ marginTop: 18 }}>
+      <div className="grid triage-metrics" style={{ marginTop: 18 }}>
         {[
           ["all", query ? "All matches" : "All rulings", rows?.length || 0],
           ["high", "Highly relevant", counts.high],
@@ -330,6 +338,7 @@ export default function Triage({ status, notify, onOpen, caseId, query }) {
           ["low", "Low", counts.low],
           ["edge", "Edge cases to check", counts.edge],
           ["verified", "Checked by a lawyer", counts.verified],
+          ["new", "New", counts.new],
         ].map(([k, l, n]) => (
           <button
             key={k}

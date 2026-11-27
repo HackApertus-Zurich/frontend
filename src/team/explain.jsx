@@ -189,6 +189,7 @@ const KIND = {
   summary_approve: "Summary approved",
   review: "Review",
   relevance_override: "Tier changed",
+  daily_settings: "Daily update settings changed",
   settings: "Settings changed",
 };
 
@@ -210,6 +211,21 @@ export function History({ items, title = "History", withCase }) {
           let what = KIND[h.kind] || h.kind;
           if (h.kind === "review") what = d.verdict === "agree" ? "Confirmed" : "Objection";
           if (h.kind === "relevance_override") what = `Tier → ${TIER_LABEL[d.tier] || "model"}`;
+          if (h.kind === "daily_settings") {
+            const changed = d.changed ?? {};
+            const fields = [
+              typeof changed.enabled === "boolean" &&
+                (changed.enabled ? "automatic checks on" : "automatic checks off"),
+              changed.at && `time ${changed.at} Zurich`,
+              changed.lookback_mode === "since_last"
+                ? "since last successful run"
+                : changed.lookback_days && `look back ${changed.lookback_days} days`,
+              changed.summarise_tiers &&
+                `summarise ${changed.summarise_tiers.map((tier) => TIER_LABEL[tier]).join(" and ") || "none"}`,
+              changed.new_for_days && `new for ${changed.new_for_days} days`,
+            ].filter(Boolean);
+            if (fields.length) what += ` · ${fields.join(", ")}`;
+          }
           if (h.kind === "summary_edit")
             what = `Edited (${Object.keys(d.changed || {})
               .join(", ")
