@@ -43,7 +43,11 @@ export function JudgmentSearch() {
 
   const local = open ? findHistoricalJudgments(nb.cases, query) : [];
   const results = [...(current?.page.hits ?? []), ...local.slice(0, 6)];
-  const total = (current?.page.total ?? 0) + local.length;
+  const teamTotal = current?.page.total ?? 0;
+  const destinations = [
+    { source: "team", count: teamTotal, label: "team results" },
+    { source: "local", count: local.length, label: "historical results" },
+  ] as const;
 
   function select(result: JudgmentHit) {
     setFocused(false);
@@ -117,21 +121,24 @@ export function JudgmentSearch() {
               </li>
             ))}
           </ul>
-          {total > 0 && (
-            <Link
-              to="/list"
-              search={{ source: "team", q: query }}
-              onMouseDown={(event) => event.preventDefault()}
-              onClick={() => {
-                setFocused(false);
-                setValue("");
-              }}
-              className="mt-1 block rounded-full border px-3 py-2 text-center text-sm font-semibold hover:bg-secondary"
-            >
-              Show all {total.toLocaleString("en-GB")} results
-            </Link>
-          )}
-          {(!current || current.failed || !total) && (
+          {destinations
+            .filter(({ count }) => count > 0)
+            .map(({ source, count, label }) => (
+              <Link
+                key={source}
+                to="/list"
+                search={{ source, q: query }}
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={() => {
+                  setFocused(false);
+                  setValue("");
+                }}
+                className="mt-1 block rounded-full border px-3 py-2 text-center text-sm font-semibold hover:bg-secondary"
+              >
+                Show all {count.toLocaleString("en-GB")} {label}
+              </Link>
+            ))}
+          {(!current || current.failed || (!teamTotal && !local.length)) && (
             <p role="status" className="px-3 py-2 text-xs text-muted-foreground">
               {!current
                 ? "Searching team judgments…"
