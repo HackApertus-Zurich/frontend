@@ -9,6 +9,7 @@ import {
   List,
   Palette,
   Plus,
+  Settings2,
 } from "lucide-react";
 import { JudgmentSearch } from "@/components/JudgmentSearch";
 import { Button } from "@/components/ui/button";
@@ -35,6 +36,7 @@ const tabs = [
   { to: "/go", name: "Go", icon: Layers },
   { to: "/study", name: "Study", icon: BookOpen },
   { to: "/list", name: "List", icon: List },
+  { to: "/settings", name: "Settings", icon: Settings2 },
 ] as const;
 export function Toolbar() {
   const nb = useNotebook();

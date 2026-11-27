@@ -575,6 +575,8 @@
     grid-column: 1 / -1;
     justify-content: center;
     width: fit-content;
+    max-width: 100%;
+    flex-wrap: wrap;
     justify-self: center;
   }
   .header-commands {
@@ -584,7 +586,8 @@
     grid-row: 3;
   }
   .nav-item {
-    padding: 8px 16px;
+    gap: 4px;
+    padding: 8px;
   }
   .dashboard-grid,
   .split-page {
@@ -696,6 +699,11 @@
   }
   .nav-item {
     padding: 8px 13px;
+  }
+}
+@media (max-width: 400px) {
+  .nav-item svg {
+    display: none;
   }
 }
 @media (prefers-reduced-motion: reduce) {

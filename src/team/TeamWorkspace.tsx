@@ -86,9 +86,6 @@ export function TeamWorkspace({
           <Link className="btn" to="/evaluation" activeProps={{ className: "active" }}>
             Evaluation
           </Link>
-          <Link className="btn" to="/settings" activeProps={{ className: "active" }}>
-            Relevance &amp; style
-          </Link>
         </nav>
         <div className="row team-session">
           <p className="faint" role="status">
