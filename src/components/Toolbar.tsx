@@ -30,7 +30,7 @@ const tabs = [
   { to: "/", name: "Dashboard", icon: LayoutDashboard },
   { to: "/go", name: "Go", icon: Layers },
   { to: "/study", name: "Study", icon: BookOpen },
-  { to: "/list", name: "List", icon: List },
+  { to: "/list", name: "Triage", icon: List },
   { to: "/settings", name: "Settings", icon: Settings2 },
 ] as const;
 export function Toolbar() {
@@ -71,6 +71,7 @@ export function Toolbar() {
           <Button key={tab.to} asChild variant="ghost" className="nav-item">
             <Link
               to={tab.to}
+              search={tab.to === "/list" ? { source: "team" } : {}}
               activeOptions={{ exact: true, includeSearch: false }}
               activeProps={{ className: "nav-active" }}
             >

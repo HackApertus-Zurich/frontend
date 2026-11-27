@@ -19,11 +19,10 @@ export const Route = createFileRoute("/list")({
     ...(typeof s["status"] === "string" ? { status: s["status"] } : {}),
     ...(typeof s["sort"] === "string" ? { sort: s["sort"] } : {}),
   }),
-  head: () =>
-    pageHead(
-      "List",
-      "Search and sort the historical judgment library, then open a case for side-by-side study.",
-    ),
+  head: ({ match }) =>
+    match.search.source === "team"
+      ? pageHead("Triage", "Review, filter and rank team judgments.")
+      : pageHead("Historical library", "Search historical judgments and open a case for study."),
   component: ListPage,
 });
 function ListPage() {
