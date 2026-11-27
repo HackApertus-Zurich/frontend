@@ -1,4 +1,5 @@
 import React, { memo, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
+import { Link } from "@tanstack/react-router";
 import { api, WINDOWS, fmtDate } from "../api.js";
 import { ScoreBar, TierChip } from "../components.jsx";
 import { VerifiedBadge } from "../explain.jsx";
@@ -16,9 +17,9 @@ const TIER_ORDER = { high: 0, moderate: 1, low: 2 };
 const PAGE = 60;
 const cache = {}; // window -> rows, so switching quarters back is instant
 
-const Row = memo(function Row({ r, onOpen }) {
+const Row = memo(function Row({ r, onOpen, highlighted = false }) {
   return (
-    <tr className="r" onClick={() => onOpen(r.case_id)}>
+    <tr className={highlighted ? "r search-target" : "r"} onClick={() => onOpen(r.case_id)}>
       <td className="c-case">
         <div className="case">
           <a
@@ -42,14 +43,16 @@ const Row = memo(function Row({ r, onOpen }) {
       <td className="c-dec">{fmtDate(r.decision_date)}</td>
       <td className="c-pub">{fmtDate(r.publication_date)}</td>
       <td className="c-score">
-        <ScoreBar score={r.score} tier={r.tier} />
+        {r.score == null ? "—" : <ScoreBar score={r.score} tier={r.tier} />}
         <div className="row" style={{ gap: 6, marginTop: 4 }}>
-          <span
-            className={`conf sm ${r.confidence >= 70 ? "conf-high" : r.confidence >= 45 ? "conf-mid" : "conf-low"}`}
-            title="Confidence"
-          >
-            C {r.confidence}
-          </span>
+          {r.confidence != null && (
+            <span
+              className={`conf sm ${r.confidence >= 70 ? "conf-high" : r.confidence >= 45 ? "conf-mid" : "conf-low"}`}
+              title="Confidence"
+            >
+              C {r.confidence}
+            </span>
+          )}
           {r.edge && r.tier !== "low" && (
             <span
               className="conf sm conf-low"
@@ -61,7 +64,11 @@ const Row = memo(function Row({ r, onOpen }) {
         </div>
       </td>
       <td className="c-tier">
-        <TierChip tier={r.tier} override={r.override} />
+        {r.tier ? (
+          <TierChip tier={r.tier} override={r.override} />
+        ) : (
+          <span className="faint">Not scored</span>
+        )}
       </td>
       <td className="c-reason">
         <div className="reason">{r.reason}</div>
@@ -89,7 +96,7 @@ const Row = memo(function Row({ r, onOpen }) {
   );
 });
 
-export default function Triage({ status, notify, onOpen }) {
+export default function Triage({ status, notify, onOpen, caseId }) {
   const [win, setWin] = useState(() => {
     try {
       const saved = localStorage.getItem("win");
@@ -98,7 +105,7 @@ export default function Triage({ status, notify, onOpen }) {
       return "q2";
     }
   });
-  const [rows, setRows] = useState(() => cache[win] || null);
+  const [rows, setRows] = useState(() => (caseId ? null : cache[win] || null));
   const [error, setError] = useState("");
   const [limit, setLimit] = useState(PAGE);
   const more = useRef(null);
@@ -110,7 +117,11 @@ export default function Triage({ status, notify, onOpen }) {
   const w = WINDOWS[win];
 
   const load = (signal) => {
-    const qs = w.start ? `?start=${w.start}&end=${w.end}` : "";
+    const qs = caseId
+      ? `?case_id=${encodeURIComponent(caseId)}`
+      : w.start
+        ? `?start=${w.start}&end=${w.end}`
+        : "";
     api
       .get("/api/rulings" + qs, signal)
       .then((d) => {
@@ -122,7 +133,7 @@ export default function Triage({ status, notify, onOpen }) {
             .join(" ")
             .toLowerCase();
         });
-        cache[win] = d;
+        if (!caseId) cache[win] = d;
         setRows(d);
       })
       .catch((e) => {
@@ -131,14 +142,14 @@ export default function Triage({ status, notify, onOpen }) {
   };
   useEffect(() => {
     try {
-      localStorage.setItem("win", win);
+      if (!caseId) localStorage.setItem("win", win);
     } catch {}
     const request = new AbortController();
-    setRows(cache[win] || null);
+    setRows(caseId ? null : cache[win] || null);
     setError("");
     load(request.signal);
     return () => request.abort();
-  }, [win]);
+  }, [caseId, win]);
   const dq = useDeferredValue(q);
   const running = status && Object.values(status.jobs || {}).some((j) => j.running);
   const wasRunning = useRef(false);
@@ -229,6 +240,46 @@ export default function Triage({ status, notify, onOpen }) {
       notify(error.message);
     }
   };
+
+  if (caseId) {
+    return (
+      <section className="card stack" aria-label="Triage search result">
+        <div className="row spread">
+          <h2>Triage · {caseId}</h2>
+          <Link className="btn" to="/list" search={{ source: "team" }}>
+            Show all triage results
+          </Link>
+        </div>
+        {error ? (
+          <div role="alert" className="empty">
+            <p>{error}</p>
+            <button className="btn mt-2" onClick={() => load()}>
+              Retry
+            </button>
+          </div>
+        ) : rows === null ? (
+          <p role="status">Loading judgment…</p>
+        ) : !rows.length ? (
+          <p>No matching judgment.</p>
+        ) : (
+          <table className="table">
+            <thead>
+              <tr>
+                {COLS.map(([key, label]) => (
+                  <th key={key}>{label}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((row) => (
+                <Row key={row.case_id} r={row} onOpen={onOpen} highlighted />
+              ))}
+            </tbody>
+          </table>
+        )}
+      </section>
+    );
+  }
 
   return (
     <div className="stack">

@@ -3,6 +3,7 @@ import { ArrowUpRight, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { reviewStatuses, useNotebook } from "@/lib/use-notebook";
 export function CaseList({
+  caseId,
   q,
   sort,
   status,
@@ -10,6 +11,7 @@ export function CaseList({
   onQuery,
   onSort,
 }: {
+  caseId: string;
   q: string;
   sort: string;
   status: string;
@@ -20,12 +22,13 @@ export function CaseList({
   const nb = useNotebook();
   const query = q.trim().toLowerCase();
   const rows = nb.cases
-    .filter(
-      (c) =>
-        (status === "All" || (c.status !== "awaiting" && nb.status(c.id) === status)) &&
-        [c.title, c.id, c.sourceTitle ?? "", ...c.summaries.de, ...c.summaries.fr].some((text) =>
-          text.toLowerCase().includes(query),
-        ),
+    .filter((c) =>
+      caseId
+        ? c.id === caseId
+        : (status === "All" || (c.status !== "awaiting" && nb.status(c.id) === status)) &&
+          [c.title, c.id, c.sourceTitle ?? "", ...c.summaries.de, ...c.summaries.fr].some((text) =>
+            text.toLowerCase().includes(query),
+          ),
     )
     .sort((a, b) =>
       sort === "decision"

@@ -6,8 +6,15 @@ import { pageHead } from "@/lib/page-head";
 export const Route = createFileRoute("/list")({
   validateSearch: (
     s: Record<string, unknown>,
-  ): { q?: string; sort?: string; status?: string; source?: "local" | "team" } => ({
+  ): {
+    q?: string;
+    sort?: string;
+    status?: string;
+    caseId?: string;
+    source?: "local" | "team";
+  } => ({
     ...(s["source"] === "team" || s["source"] === "local" ? { source: s["source"] } : {}),
+    ...(typeof s["caseId"] === "string" && s["caseId"].length <= 80 ? { caseId: s["caseId"] } : {}),
     ...(typeof s["q"] === "string" ? { q: s["q"] } : {}),
     ...(typeof s["status"] === "string" ? { status: s["status"] } : {}),
     ...(typeof s["sort"] === "string" ? { sort: s["sort"] } : {}),
@@ -22,10 +29,17 @@ export const Route = createFileRoute("/list")({
 function ListPage() {
   const s = Route.useSearch();
   const navigate = Route.useNavigate();
-  if (s.source === "team") return <TeamWorkspace page="triage" />;
+  if (s.source === "team") return <TeamWorkspace page="triage" caseId={s.caseId ?? ""} />;
   return (
     <>
       <nav aria-label="Judgment library" className="list-page library-switch">
+        {s.caseId && (
+          <Button asChild variant="ghost">
+            <Link to="/list" search={{ source: "local" }}>
+              Show all historical judgments
+            </Link>
+          </Button>
+        )}
         <Button asChild variant="outline">
           <Link to="/list" search={{ source: "team" }}>
             Open team triage
@@ -33,6 +47,7 @@ function ListPage() {
         </Button>
       </nav>
       <CaseList
+        caseId={s.caseId ?? ""}
         q={s.q ?? ""}
         status={s.status ?? "All"}
         onStatus={(status) => {
@@ -40,7 +55,11 @@ function ListPage() {
         }}
         sort={s.sort ?? "relevance"}
         onQuery={(q) => {
-          void navigate({ to: ".", search: (prev) => ({ ...prev, q }), resetScroll: false });
+          void navigate({
+            to: ".",
+            search: ({ caseId: _caseId, ...prev }) => ({ ...prev, q }),
+            resetScroll: false,
+          });
         }}
         onSort={(sort) => {
           void navigate({ to: ".", search: (prev) => ({ ...prev, sort }), resetScroll: false });

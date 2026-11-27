@@ -4,8 +4,36 @@ import { Search } from "lucide-react";
 import { useNotebook } from "@/lib/use-notebook";
 import { api } from "@/team/api";
 
-type SearchHit = { case_id: string; title: string | null; decision_date: string | null };
+type Excerpt = { before: string; match: string; after: string };
+type SearchHit = { case_id: string; title: string | null; excerpt: Excerpt | null };
 const fold = (text: string) => text.toLocaleLowerCase().replaceAll("ß", "ss");
+
+function localExcerpt(fields: string[], terms: string[]) {
+  for (const field of fields) {
+    const text = field.replace(/\s+/g, " ").trim();
+    for (const term of terms) {
+      const position = fold(text).indexOf(term);
+      if (position < 0) continue;
+      // Match offsets in the displayed text, including characters that expand when folded.
+      const characters = Array.from(text);
+      let offset = 0;
+      let start = 0;
+      let end = 0;
+      for (const character of characters) {
+        if (offset < position) start += character.length;
+        if (offset < position + term.length) end += character.length;
+        else break;
+        offset += fold(character).length;
+      }
+      return {
+        before: (start > 48 ? "…" : "") + text.slice(Math.max(0, start - 48), start),
+        match: text.slice(start, end),
+        after: text.slice(end, end + 72) + (end + 72 < text.length ? "…" : ""),
+      };
+    }
+  }
+  return null;
+}
 
 export function JudgmentSearch() {
   const nb = useNotebook();
@@ -40,39 +68,42 @@ export function JudgmentSearch() {
     };
   }, [open, query]);
 
+  const terms = fold(query).split(/\s+/);
   const local = open
     ? nb.cases
-        .filter((c) => {
-          const corpus = fold(
-            [
-              c.id,
-              c.title,
-              c.sourceTitle,
-              ...c.summaries.de,
-              ...c.summaries.fr,
-              ...(c.judgment ?? []).map(({ text }) => text),
-            ].join(" "),
-          );
-          return fold(query)
-            .split(/\s+/)
-            .every((term) => corpus.includes(term));
+        .flatMap((c) => {
+          const fields = [
+            ...(c.judgment ?? []).map(({ text }) => text),
+            ...c.summaries.de,
+            ...c.summaries.fr,
+            c.title,
+            c.sourceTitle ?? "",
+            c.id,
+          ];
+          const corpus = fold(fields.join(" "));
+          if (!terms.every((term) => corpus.includes(term))) return [];
+          const excerpt = localExcerpt(fields, [terms.join(" "), ...terms]);
+          return [{ id: c.id, title: c.title, team: false, excerpt }];
         })
         .slice(0, 6)
     : [];
   const results = [
-    ...(current?.hits ?? []).map((hit) => ({ id: hit.case_id, title: hit.title, team: true })),
-    ...local.map((hit) => ({ id: hit.id, title: hit.title, team: false })),
+    ...(current?.hits ?? []).map((hit) => ({
+      id: hit.case_id,
+      title: hit.title,
+      excerpt: hit.excerpt,
+      team: true,
+    })),
+    ...local,
   ];
 
   function select(result: (typeof results)[number]) {
     setFocused(false);
     setValue("");
-    if (result.team) {
-      void navigate({ to: "/study", search: { caseId: result.id } });
-    } else {
-      nb.select(result.id);
-      void navigate({ to: "/study", search: {} });
-    }
+    void navigate({
+      to: "/list",
+      search: { source: result.team ? "team" : "local", caseId: result.id },
+    });
   }
 
   return (
@@ -126,6 +157,7 @@ export function JudgmentSearch() {
               <li key={`${result.team}-${result.id}`}>
                 <button
                   type="button"
+                  onMouseDown={(event) => event.preventDefault()}
                   onClick={() => select(result)}
                   className="block w-full rounded-xl px-3 py-2.5 text-left text-sm hover:bg-secondary focus-visible:bg-secondary"
                 >
@@ -133,6 +165,15 @@ export function JudgmentSearch() {
                     {result.id} · {result.team ? "Team" : "Historical library"}
                   </span>
                   {result.title ?? "Federal Supreme Court judgment"}
+                  {result.excerpt && (
+                    <span className="mt-1 block text-xs leading-relaxed text-muted-foreground">
+                      {result.excerpt.before}
+                      <mark className="rounded bg-highlight px-0.5 font-semibold text-foreground">
+                        {result.excerpt.match}
+                      </mark>
+                      {result.excerpt.after}
+                    </span>
+                  )}
                 </button>
               </li>
             ))}

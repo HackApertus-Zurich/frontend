@@ -102,7 +102,15 @@ export function TeamWorkspace({ page, caseId = "" }: { page: TeamPage; caseId?: 
 
       {ready && (
         <>
-          {page === "triage" && <Triage status={status} notify={notify} onOpen={openCase} />}
+          {page === "triage" && (
+            <Triage
+              key={caseId}
+              status={status}
+              notify={notify}
+              onOpen={openCase}
+              caseId={caseId}
+            />
+          )}
           {page === "detail" && <Detail key={caseId} caseId={caseId} notify={notify} />}
           {page === "intake" && <AddRuling notify={notify} onOpen={openCase} />}
           {page === "settings" && <Settings notify={notify} />}
