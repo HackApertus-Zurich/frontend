@@ -82,6 +82,7 @@ export default function Detail({ caseId, notify }) {
   const s = d?.summary;
   const r = d?.ruling || {};
   const tier = t.override_tier || t.tier;
+  const hasText = Boolean(r.text?.trim());
   const paragraphs = useMemo(() => (r.text || "").split(/\n{2,}/).filter(Boolean), [r.text]);
   const body = useMemo(() => highlight(r.text, t.quotes), [r.text, t.quotes]);
 
@@ -131,6 +132,7 @@ export default function Detail({ caseId, notify }) {
     notify("Excerpt added to the editor. Save to update the draft.");
   };
   const traceSummary = (value, lang) =>
+    hasText &&
     value && (
       <details className="trace-summary">
         <summary>Trace {lang.toUpperCase()} wording to judgment</summary>
@@ -367,7 +369,7 @@ export default function Detail({ caseId, notify }) {
                 No summary yet.
                 <br />
                 <br />
-                <button className="btn primary" onClick={summarise}>
+                <button className="btn primary" disabled={!hasText} onClick={summarise}>
                   Write German and French
                 </button>
               </div>
@@ -423,7 +425,7 @@ export default function Detail({ caseId, notify }) {
                       onChange={(e) => setInstruction(e.target.value)}
                       style={{ minWidth: 280 }}
                     />
-                    <button className="btn" disabled={!!busy} onClick={summarise}>
+                    <button className="btn" disabled={!!busy || !hasText} onClick={summarise}>
                       Regenerate
                     </button>
                   </div>
@@ -482,12 +484,16 @@ export default function Detail({ caseId, notify }) {
           <div className="card team-source">
             <div className="row spread">
               <h3>Original ruling {r.language ? `(${r.language.toUpperCase()})` : ""}</h3>
-              <button className="btn sm" onClick={() => setShowText(!showText)}>
-                {showText ? "Collapse" : "Show full text"}
-              </button>
+              {hasText && (
+                <button className="btn sm" onClick={() => setShowText(!showText)}>
+                  {showText ? "Collapse" : "Show full text"}
+                </button>
+              )}
             </div>
             <p className="faint">
-              Select text to propose an excerpt for a draft. Quoted passages are highlighted.
+              {hasText
+                ? "Select text to propose an excerpt for a draft. Quoted passages are highlighted."
+                : "This judgment was imported from the triage export. Its full text is unavailable locally."}
             </p>
             <p className="faint" role="status">
               {traceMessage}
@@ -520,7 +526,7 @@ export default function Detail({ caseId, notify }) {
                 </div>
               </div>
             )}
-            {showText && (
+            {showText && hasText && (
               <div
                 ref={sourceReader}
                 className="inset source"

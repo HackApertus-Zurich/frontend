@@ -130,8 +130,14 @@ export default function Evaluation({ status, notify }) {
       {k && (
         <div className="card">
           <h3>Q2 2026 at a glance</h3>
+          {cov?.sources?.triage_export > 0 && (
+            <p className="faint">
+              Includes {cov.sources.triage_export.toLocaleString("en-US")} judgments from the
+              archived triage export without local full text.
+            </p>
+          )}
           <div className="grid g6" style={{ marginTop: 12 }}>
-            <Kpi v={k.rulings.toLocaleString("en-US")} k="rulings read" />
+            <Kpi v={k.rulings.toLocaleString("en-US")} k="rulings in period" />
             <Kpi v={k.tiers.high || 0} k="highly relevant" tone="tier-high" />
             <Kpi v={k.tiers.moderate || 0} k="moderate" tone="tier-moderate" />
             <Kpi v={k.summaries} k="DE + FR summaries" />
