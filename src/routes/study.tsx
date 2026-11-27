@@ -150,7 +150,7 @@ function StudyCase({ nb }: { nb: ReturnType<typeof useNotebook> }) {
                         <button
                           type="button"
                           key={`${paragraph}-${index}`}
-                          className="block w-full rounded-xl px-3 py-2 text-left text-sm hover:bg-secondary focus-visible:ring"
+                          className="block w-full rounded-2xl px-3 py-2 text-left text-sm hover:bg-secondary focus-visible:ring"
                           onClick={() => show(find(segment, true))}
                         >
                           {segment}
@@ -163,7 +163,7 @@ function StudyCase({ nb }: { nb: ReturnType<typeof useNotebook> }) {
               <label className="block text-xs font-semibold">
                 Propose an addition
                 <textarea
-                  className="soft-control mt-1 block w-full rounded-xl p-3 text-sm"
+                  className="soft-control mt-1 block w-full rounded-2xl p-3 text-sm"
                   value={proposal?.text ?? ""}
                   onChange={(event) => {
                     const text = event.target.value;

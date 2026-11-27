@@ -99,7 +99,16 @@
   select {
     max-width: 100%;
   }
+  input[type="file"]::file-selector-button {
+    border-radius: var(--radius-control);
+    background: var(--ink);
+    color: var(--surface);
+    margin-inline-end: 0.65rem;
+    padding: 0.25rem 0.7rem;
+    cursor: pointer;
+  }
   input[type="checkbox"] {
+    border-radius: 0.25rem;
     box-shadow: none;
     appearance: auto;
   }
@@ -158,7 +167,7 @@
     font: inherit;
     font-weight: 600;
     padding: 9px 16px;
-    border-radius: 999px;
+    border-radius: var(--radius-control);
     box-shadow: var(--out-sm);
     cursor: pointer;
     transition:
@@ -188,7 +197,6 @@
   .btn.sm {
     padding: 5px 11px;
     font-size: 12px;
-    border-radius: 10px;
   }
 
   input,
@@ -198,7 +206,7 @@
     color: var(--ink);
     background: var(--surface);
     border: 0;
-    border-radius: 12px;
+    border-radius: var(--radius-control);
     box-shadow: var(--in-sm);
     padding: 9px 12px;
     outline: none;
@@ -211,6 +219,7 @@
       0 0 0 2px var(--accent);
   }
   textarea {
+    border-radius: var(--radius-writing);
     width: 100%;
     min-height: 220px;
     resize: vertical;
@@ -248,7 +257,7 @@
     align-items: center;
     gap: 6px;
     padding: 3px 10px;
-    border-radius: 999px;
+    border-radius: var(--radius-control);
     font-size: 12px;
     font-weight: 700;
     box-shadow: var(--out-sm);
@@ -350,7 +359,7 @@
 
   .bar {
     height: 8px;
-    border-radius: 999px;
+    border-radius: var(--radius-control);
     box-shadow: var(--in-sm);
     overflow: hidden;
     width: 90px;
@@ -358,7 +367,7 @@
   .bar > span {
     display: block;
     height: 100%;
-    border-radius: 999px;
+    border-radius: var(--radius-control);
   }
   .dial {
     width: 96px;
@@ -410,7 +419,7 @@
     display: inline-flex;
     gap: 6px;
     padding: 5px;
-    border-radius: 14px;
+    border-radius: var(--radius-writing);
     box-shadow: var(--in-sm);
   }
   .tabs .btn {

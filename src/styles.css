@@ -5,6 +5,8 @@
 
 :root {
   --radius: 1.25rem;
+  --radius-control: 999px;
+  --radius-writing: 1.75rem;
   --background: oklch(0.93 0.012 75);
   --foreground: oklch(0.24 0.004 70);
   --card: oklch(0.99 0.002 80);
@@ -169,6 +171,15 @@
     -webkit-font-smoothing: antialiased;
     color: var(--foreground);
     margin: 0;
+  }
+  button,
+  select,
+  input:not([type="checkbox"], [type="radio"], [type="range"]),
+  input::file-selector-button {
+    border-radius: var(--radius-control);
+  }
+  textarea {
+    border-radius: var(--radius-writing);
   }
   button:not(:disabled),
   [role="button"]:not([aria-disabled="true"]) {
@@ -457,9 +468,6 @@
 }
 .study-pane [aria-label="Demo relevance score"] {
   margin-bottom: 8px;
-}
-.study-pane textarea {
-  border-radius: 8px;
 }
 .study-pane .sticky {
   position: relative;
