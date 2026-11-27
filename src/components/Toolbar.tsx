@@ -53,6 +53,9 @@ export function Toolbar() {
     <header className="app-header">
       <Link to="/" className="min-w-0 text-xl font-bold tracking-tight">
         iudicatum
+        <span className="text-accent" aria-hidden="true">
+          .
+        </span>
       </Link>
       <nav aria-label="Main navigation" className="main-nav">
         {tabs.map((tab) => (
