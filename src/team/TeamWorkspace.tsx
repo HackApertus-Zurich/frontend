@@ -36,6 +36,7 @@ export function TeamWorkspace({
   const [message, notify] = useState("");
   const [user, setName] = useState("");
   const [ready, setReady] = useState(false);
+  const [runRevision, setRunRevision] = useState(0);
   const [settingsRevision, setSettingsRevision] = useState(0);
 
   useEffect(() => {
@@ -120,6 +121,7 @@ export function TeamWorkspace({
               mode="status"
               running={Boolean(status?.jobs["daily"]?.running)}
               notify={notify}
+              onRunFinished={() => setRunRevision((n) => n + 1)}
             />
           )}
           {page === "triage" && (
@@ -130,6 +132,7 @@ export function TeamWorkspace({
               onOpen={openCase}
               caseId={caseId}
               query={query}
+              runRevision={runRevision}
             />
           )}
           {page === "detail" && <Detail key={caseId} caseId={caseId} notify={notify} />}

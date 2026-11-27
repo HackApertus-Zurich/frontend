@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { api, getUser } from "./api";
 
@@ -61,12 +61,14 @@ export function DailyUpdate({
   rulingCount,
   notify,
   onSettingsSaved,
+  onRunFinished,
 }: {
   mode: "status" | "settings";
   running: boolean;
   rulingCount?: number | undefined;
   notify: (text: string) => void;
   onSettingsSaved?: () => void;
+  onRunFinished?: () => void;
 }) {
   const [info, setInfo] = useState<UpdateInfo | null>(null);
   const [draft, setDraft] = useState<Config | null>(null);
@@ -75,6 +77,7 @@ export function DailyUpdate({
   const [revision, retry] = useState(0);
   const [pendingRun, setPendingRun] = useState<{ previous: string | undefined } | null>(null);
   const [saving, setSaving] = useState(false);
+  const previousRun = useRef<string | null | undefined>(undefined);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -102,6 +105,14 @@ export function DailyUpdate({
     if (!pendingRun) return;
     if (error || (info && pendingRun.previous !== info.last_run?.started)) setPendingRun(null);
   }, [error, info, pendingRun]);
+
+  useEffect(() => {
+    if (!info) return;
+    const finished = info.last_run?.started ?? null;
+    const changed = previousRun.current !== undefined && previousRun.current !== finished;
+    previousRun.current = finished;
+    if (changed && finished) onRunFinished?.();
+  }, [info, onRunFinished]);
 
   const checking = running || Boolean(pendingRun);
   const runNow = async () => {

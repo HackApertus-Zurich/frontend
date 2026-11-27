@@ -101,7 +101,7 @@ const Row = memo(function Row({ r, onOpen, highlighted = false }) {
   );
 });
 
-export default function Triage({ status, notify, onOpen, caseId, query }) {
+export default function Triage({ status, notify, onOpen, caseId, query, runRevision }) {
   const [win, setWin] = useState(() => {
     if (query) return "all";
     try {
@@ -159,7 +159,7 @@ export default function Triage({ status, notify, onOpen, caseId, query }) {
     setError("");
     load(request.signal);
     return () => request.abort();
-  }, [caseId, query, win]);
+  }, [caseId, query, win, runRevision]);
   const dq = useDeferredValue(q);
   const running = status && Object.values(status.jobs || {}).some((j) => j.running);
   const wasRunning = useRef(false);
@@ -442,9 +442,11 @@ export default function Triage({ status, notify, onOpen, caseId, query }) {
           <div className="empty">Loading…</div>
         ) : view.length === 0 ? (
           <div className="empty">
-            {query
-              ? "No matching judgments with the current filters."
-              : "No rulings in this period. Fetch rulings or add a ruling."}
+            {tier === "new"
+              ? "No new judgments match these filters."
+              : query || tier !== "all" || dq || from || to
+                ? "No matching judgments with the current filters."
+                : "No rulings in this period. Fetch rulings or add a ruling."}
           </div>
         ) : (
           <table className="table">
