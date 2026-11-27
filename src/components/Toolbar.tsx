@@ -51,11 +51,18 @@ export function Toolbar() {
   const list = nb.cases.filter((c) => (c.id + c.title).toLowerCase().includes(q.toLowerCase()));
   return (
     <header className="app-header">
-      <Link to="/" className="min-w-0 text-xl font-bold tracking-tight">
+      <Link to="/" className="relative w-fit pb-2 pr-5 text-xl font-bold tracking-tight">
         iudicatum
         <span className="text-accent" aria-hidden="true">
           .
         </span>
+        <img
+          src="/suva-wordmark.png"
+          alt="Suva"
+          width={374}
+          height={150}
+          className="pointer-events-none absolute -bottom-1 right-0 w-12 -rotate-12 mix-blend-multiply"
+        />
       </Link>
       <nav aria-label="Main navigation" className="main-nav">
         {tabs.map((tab) => (
