@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { api, getUser } from "./api";
 
@@ -53,6 +53,16 @@ function runStatus(run: Run) {
   if (run.integrity_ok === false) return "Data integrity check failed";
   if (run.integrity_ok === true) return "Completed · data check passed";
   return "Completed";
+}
+
+function DailyWidget({ title, children }: { title: string; children: ReactNode }) {
+  const id = useId();
+  return (
+    <section className="daily-widget" aria-labelledby={id}>
+      <h3 id={id}>{title}</h3>
+      <div className="settings-inset">{children}</div>
+    </section>
+  );
 }
 
 export function DailyUpdate({
@@ -255,25 +265,22 @@ export function DailyUpdate({
           Automatic daily check
         </label>
       </div>
-      <div className="settings-columns">
-        <div className="inset settings-inset">
-          <label className="field">
-            Run time (Zurich)
-            <input
-              type="time"
-              value={cfg.at}
-              disabled={!cfg.enabled}
-              onChange={(event) => change("at", event.target.value)}
-            />
-          </label>
+      <div className="settings-columns settings-equal-columns">
+        <DailyWidget title="Run time (Zurich)">
+          <input
+            aria-label="Daily run time in Zurich"
+            type="time"
+            value={cfg.at}
+            disabled={!cfg.enabled}
+            onChange={(event) => change("at", event.target.value)}
+          />
           <p className="faint">
             {info.settings.enabled
               ? `Next scheduled run: ${formatTime(info.next_run)}`
               : "Automatic updates are off."}
           </p>
-        </div>
-        <fieldset className="inset settings-inset">
-          <legend className="px-1 font-semibold">Look back by publication date</legend>
+        </DailyWidget>
+        <DailyWidget title="Look back by publication date">
           <div className="row">
             <button
               type="button"
@@ -317,9 +324,8 @@ export function DailyUpdate({
             {info.settings.enabled ? "The next check" : "A manual check"} covers publications since{" "}
             {info.next_since}.
           </p>
-        </fieldset>
-        <fieldset className="inset settings-inset">
-          <legend className="px-1 font-semibold">Summarise automatically</legend>
+        </DailyWidget>
+        <DailyWidget title="Summarise automatically">
           {TIERS.map(([tier, label]) => (
             <label key={tier} className="row">
               <input
@@ -337,10 +343,10 @@ export function DailyUpdate({
               {label}
             </label>
           ))}
-        </fieldset>
-        <div className="inset settings-inset">
-          <label className="field">
-            Mark as new for (days)
+        </DailyWidget>
+        <DailyWidget title="Mark as new">
+          <label className="row">
+            <span>Number of days</span>
             <input
               type="number"
               className="w-24"
@@ -358,7 +364,7 @@ export function DailyUpdate({
                 : "Data integrity is checked after every run."}
             {rulingCount !== undefined && ` ${rulingCount.toLocaleString("en-GB")} stored rulings.`}
           </p>
-        </div>
+        </DailyWidget>
       </div>
       <div className="row spread">
         <p className="faint" role="status">

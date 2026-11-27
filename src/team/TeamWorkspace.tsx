@@ -85,22 +85,27 @@ export function TeamWorkspace({
             ? `${status.mock ? "Offline model" : status.model} · ${status.rulings.toLocaleString("en-GB")} judgments · ${status.summaries} summaries`
             : "Connecting to the team backend…"}
       </p>
-      <label className="who" title="Used in the history of reviews and edits">
-        Reviewer
-        <input
-          value={user}
-          autoComplete="name"
-          onChange={(event) => {
-            setName(event.target.value);
-            setUser(event.target.value);
-          }}
-        />
-      </label>
+      {page !== "settings" && (
+        <label className="who" title="Used in the history of reviews and edits">
+          Reviewer name
+          <input
+            value={user}
+            autoComplete="name"
+            onChange={(event) => {
+              setName(event.target.value);
+              setUser(event.target.value);
+            }}
+          />
+        </label>
+      )}
     </div>
   );
 
   return (
-    <main className={page === "settings" ? "team-workspace settings-workspace" : "team-workspace"}>
+    <main
+      className={page === "settings" ? "team-workspace settings-workspace" : "team-workspace"}
+      aria-label={page === "settings" ? "Settings" : undefined}
+    >
       {page !== "settings" && (
         <header className="team-toolbar input-glass">
           {page === "triage" && (
@@ -132,10 +137,7 @@ export function TeamWorkspace({
 
       {page === "settings" && (
         <>
-          <header className="settings-heading row spread">
-            <h1>Settings</h1>
-            {session}
-          </header>
+          <div className="settings-session">{session}</div>
           <div className="settings-layout">
             <nav className="settings-nav input-glass" aria-label="Settings sections">
               <a href="#appearance">Appearance</a>

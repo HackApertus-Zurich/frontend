@@ -106,7 +106,8 @@ function WeightsCard({ s, notify, reload }) {
     ) : null;
   };
   return (
-    <section className="card settings-card" aria-labelledby="score-settings-title">
+    <div className="card settings-card">
+      <h2 id="relevance-settings-title">Relevance &amp; style</h2>
       <div>
         <h3 id="score-settings-title">Relevance scoring</h3>
         <p className="muted">
@@ -220,7 +221,7 @@ function WeightsCard({ s, notify, reload }) {
         </button>
         {!total && <p className="faint">Set at least one weight above zero.</p>}
       </div>
-    </section>
+    </div>
   );
 }
 
@@ -310,10 +311,9 @@ export default function Settings({ notify, dailySettingsRevision }) {
         className="settings-card"
         aria-labelledby="relevance-settings-title"
       >
-        <h2 id="relevance-settings-title">Relevance &amp; style</h2>
         <WeightsCard s={s} notify={notify} reload={load} />
-        <div className="settings-columns">
-          <div className="card settings-card">
+        <div className="settings-columns settings-equal-columns">
+          <div className="card settings-card settings-edit-card">
             <h3>Relevance guidance</h3>
             <label className="field">
               Extra keywords
@@ -333,14 +333,14 @@ export default function Settings({ notify, dailySettingsRevision }) {
                 onChange={(e) => set("relevance_notes", e.target.value.split("\n").filter(Boolean))}
               />
             </label>
-            <div>
+            <div className="settings-card-actions">
               <button className="btn primary" onClick={() => save("relevance")}>
                 Save relevance
               </button>
             </div>
           </div>
 
-          <div className="card settings-card">
+          <div className="card settings-card settings-edit-card">
             <h3>Summary style</h3>
             <label className="field">
               German summary instructions
@@ -360,13 +360,13 @@ export default function Settings({ notify, dailySettingsRevision }) {
                 onChange={(e) => set("style_note_fr", e.target.value)}
               />
             </label>
-            <div>
+            <p className="faint">
+              Approved summaries automatically become style examples for similar rulings.
+            </p>
+            <div className="settings-card-actions">
               <button className="btn primary" onClick={() => save("style")}>
                 Save style
               </button>
-            </div>
-            <div className="faint">
-              Approved summaries automatically become style examples for similar rulings.
             </div>
           </div>
         </div>

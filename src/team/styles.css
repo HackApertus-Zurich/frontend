@@ -909,15 +909,8 @@
 }
 
 @scope (.settings-workspace) {
-  .settings-heading {
-    margin: 0 0 1.6rem;
-    align-items: baseline;
-  }
-  h1 {
-    font-size: clamp(2.25rem, 4vw, 3.25rem);
-    font-weight: 600;
-    letter-spacing: -0.05em;
-    line-height: 1.1;
+  .settings-session {
+    margin-bottom: 1.25rem;
   }
   h2 {
     font-size: clamp(1.4rem, 2vw, 1.8rem);
@@ -994,8 +987,26 @@
     border-radius: 1.25rem;
     box-shadow: none;
   }
-  .settings-inset legend {
-    padding-inline: 0.4rem;
+  .settings-equal-columns {
+    align-items: stretch;
+  }
+  .daily-widget {
+    display: grid;
+    grid-template-rows: auto 1fr;
+    min-width: 0;
+    gap: 0.5rem;
+  }
+  .daily-widget h3 {
+    font-size: 0.9375rem;
+    font-weight: 700;
+  }
+  .settings-edit-card {
+    display: flex;
+    flex-direction: column;
+  }
+  .settings-card-actions {
+    margin-top: auto;
+    padding-top: 0.2rem;
   }
   .settings-control-group {
     border-top: 1px solid var(--team-border);
