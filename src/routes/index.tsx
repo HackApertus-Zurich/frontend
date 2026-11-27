@@ -1,8 +1,22 @@
+import { useEffect, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowRight, ArrowUpRight, BookOpen, Check, FileText, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useNotebook } from "@/lib/use-notebook";
 import { pageHead } from "@/lib/page-head";
+import { api } from "@/team/api";
+
+type FeaturedJudgment = {
+  case_id: string;
+  title: string | null;
+  decision_date: string | null;
+  score: number;
+  summary_de: string | null;
+  summary_fr: string | null;
+  summary_status: string | null;
+};
+
+const scoreFormat = new Intl.NumberFormat("en-GB", { maximumFractionDigits: 1 });
 export const Route = createFileRoute("/")({
   head: () =>
     pageHead(
@@ -17,7 +31,33 @@ function Dashboard() {
   const historical = nb.cases.filter((c) => c.status !== "awaiting");
   const pending = historical.filter((c) => nb.status(c.id) === "Pending").length;
   const saved = historical.filter((c) => nb.status(c.id) === "To Study").length;
-  const date = nb.current.decisionDate ? new Date(`${nb.current.decisionDate}T12:00:00`) : null;
+  const caseId = nb.current.id;
+  const [response, setResponse] = useState<{ caseId: string; judgment: FeaturedJudgment | null }>();
+
+  useEffect(() => {
+    const request = new AbortController();
+    const url = `/api/dashboard/featured?case_id=${encodeURIComponent(caseId)}`;
+    api
+      .get(url, request.signal)
+      .then(({ judgment }: { judgment: FeaturedJudgment | null }) => {
+        if (!request.signal.aborted) setResponse({ caseId, judgment });
+      })
+      .catch(() => {
+        if (!request.signal.aborted) setResponse({ caseId, judgment: null });
+      });
+    return () => request.abort();
+  }, [caseId]);
+
+  const loading = response?.caseId !== caseId;
+  const featured = loading ? null : response.judgment;
+  const shownId = featured?.case_id ?? caseId;
+  const decisionDate = featured ? featured.decision_date : nb.current.decisionDate;
+  const date = decisionDate ? new Date(`${decisionDate}T12:00:00`) : null;
+  const summary = featured
+    ? (nb.lang === "de" ? featured.summary_de : featured.summary_fr)?.split(/\n+/).find(Boolean)
+    : nb.caseState.drafts[nb.lang].paragraphs[0];
+  const score = featured ? scoreFormat.format(featured.score) : null;
+  const filledArc = featured ? Math.min(100, Math.max(0, featured.score)) * 3.8956 : 0;
   return (
     <main className="dashboard-grid">
       <div className="dashboard-input">
@@ -88,7 +128,7 @@ function Dashboard() {
           </span>
         </Link>
       </div>
-      <section className="output-paper dashboard-output" aria-label="Current case output">
+      <section className="output-paper dashboard-output" aria-label="Featured judgment">
         <div className="output-date-strip">
           <div>
             <span className="block text-4xl font-normal">
@@ -104,7 +144,7 @@ function Dashboard() {
             </span>
           </div>
           <div className="relative z-10 mt-auto">
-            <p className="font-mono text-[10px]">{nb.current.id}</p>
+            <p className="font-mono text-[10px]">{shownId}</p>
             <p className="mt-2 text-xs">
               Federal
               <br />
@@ -123,35 +163,50 @@ function Dashboard() {
           </div>
           <div
             className="relevance-art"
-            aria-label={`Demo relevance score ${nb.current.relevance?.score ?? "unavailable"}`}
+            aria-label={
+              score ? `Relevance score ${score} out of 100` : "Relevance score unavailable"
+            }
           >
-            <svg viewBox="0 0 160 160" className="w-full" role="img" aria-label="Relevance chart">
+            <svg viewBox="0 0 160 160" className="w-full" aria-hidden="true">
               <circle cx="80" cy="80" r="62" className="chart-base" />
               <circle
                 cx="80"
                 cy="80"
                 r="62"
                 className="chart-value"
-                strokeDasharray={`${(nb.current.relevance?.score ?? 0) * 3.8956} 390`}
+                strokeDasharray={`${filledArc} 390`}
               />
             </svg>
             <div className="absolute inset-0 grid content-center text-center">
-              <span className="text-4xl">{nb.current.relevance?.score ?? "—"}</span>
-              <span className="mt-1 text-[10px]">DEMO RELEVANCE</span>
+              <span className="text-4xl">{score ?? "—"}</span>
+              <span className="mt-1 text-[10px]">
+                {loading ? "LOADING SCORE" : score ? "RELEVANCE / 100" : "SCORE UNAVAILABLE"}
+              </span>
             </div>
           </div>
           <div className="relative z-10 mt-auto">
-            <h2 className="text-lg font-normal leading-snug">{nb.current.title}</h2>
+            <h2 className="text-lg font-normal leading-snug">
+              {featured ? (featured.title ?? featured.case_id) : nb.current.title}
+            </h2>
             <p lang={nb.lang} className="mt-4 line-clamp-4 text-xs leading-5 text-muted-foreground">
-              {nb.caseState.drafts[nb.lang].paragraphs[0] || "Awaiting processing"}
+              {summary ||
+                (featured ? "No team summary available in this language." : "Awaiting processing")}
             </p>
             <div className="mt-6 flex items-center justify-between gap-2">
               <span className="text-[10px] text-muted-foreground">
                 <Check className="mr-1 inline size-3" />
-                {reviewed ? "Reviewed" : "Ready to review"}
+                {featured
+                  ? featured.summary_status === "approved"
+                    ? "Approved"
+                    : featured.summary_status
+                      ? "Draft summary"
+                      : "Scored"
+                  : reviewed
+                    ? "Reviewed"
+                    : "Ready to review"}
               </span>
               <Button asChild className="rounded-full px-3 text-xs">
-                <Link to="/study">
+                <Link to="/study" search={featured ? { caseId: featured.case_id } : {}}>
                   Study <ArrowUpRight />
                 </Link>
               </Button>
