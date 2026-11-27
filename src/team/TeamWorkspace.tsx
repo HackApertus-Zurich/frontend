@@ -76,55 +76,88 @@ export function TeamWorkspace({
 
   const openCase = (id: string) => void navigate({ to: "/study", search: { caseId: id } });
 
-  return (
-    <main className="team-workspace">
-      <header className="team-toolbar input-glass">
-        {page === "triage" && (
-          <div className="row">
-            <label className="row">
-              Judgment source
-              <select
-                value={historical ? "local" : "team"}
-                onChange={(event) => {
-                  const source = event.target.value === "local" ? "local" : "team";
-                  void navigate({
-                    to: "/list",
-                    search: { source, ...(query ? { q: query } : {}) },
-                  });
-                }}
-              >
-                <option value="team">Team judgments</option>
-                <option value="local">Historical references</option>
-              </select>
-            </label>
-            <Link className="btn" to="/evaluation">
-              Evaluation
-            </Link>
-          </div>
-        )}
-        <div className="row team-session">
-          <p className="faint" role="status">
-            {connection === "unavailable"
-              ? "Team backend unavailable"
-              : status
-                ? `${status.mock ? "Offline model" : status.model} · ${status.rulings.toLocaleString("en-GB")} judgments · ${status.summaries} summaries`
-                : "Connecting to the team backend…"}
-          </p>
-          <label className="who" title="Used in the history of reviews and edits">
-            Reviewer
-            <input
-              value={user}
-              autoComplete="name"
-              onChange={(event) => {
-                setName(event.target.value);
-                setUser(event.target.value);
-              }}
-            />
-          </label>
-        </div>
-      </header>
+  const session = (
+    <div className="row team-session">
+      <p className="faint" role="status">
+        {connection === "unavailable"
+          ? "Team backend unavailable"
+          : status
+            ? `${status.mock ? "Offline model" : status.model} · ${status.rulings.toLocaleString("en-GB")} judgments · ${status.summaries} summaries`
+            : "Connecting to the team backend…"}
+      </p>
+      <label className="who" title="Used in the history of reviews and edits">
+        Reviewer
+        <input
+          value={user}
+          autoComplete="name"
+          onChange={(event) => {
+            setName(event.target.value);
+            setUser(event.target.value);
+          }}
+        />
+      </label>
+    </div>
+  );
 
-      {page === "settings" && <BackdropSettings />}
+  return (
+    <main className={page === "settings" ? "team-workspace settings-workspace" : "team-workspace"}>
+      {page !== "settings" && (
+        <header className="team-toolbar input-glass">
+          {page === "triage" && (
+            <div className="row">
+              <label className="row">
+                Judgment source
+                <select
+                  value={historical ? "local" : "team"}
+                  onChange={(event) => {
+                    const source = event.target.value === "local" ? "local" : "team";
+                    void navigate({
+                      to: "/list",
+                      search: { source, ...(query ? { q: query } : {}) },
+                    });
+                  }}
+                >
+                  <option value="team">Team judgments</option>
+                  <option value="local">Historical references</option>
+                </select>
+              </label>
+              <Link className="btn" to="/evaluation">
+                Evaluation
+              </Link>
+            </div>
+          )}
+          {session}
+        </header>
+      )}
+
+      {page === "settings" && (
+        <>
+          <header className="settings-heading row spread">
+            <h1>Settings</h1>
+            {session}
+          </header>
+          <div className="settings-layout">
+            <nav className="settings-nav input-glass" aria-label="Settings sections">
+              <a href="#appearance">Appearance</a>
+              <a href="#daily-update">Daily update</a>
+              <a href="#relevance-settings">Relevance &amp; style</a>
+              <a href="#model-instructions">Model instructions</a>
+              <a href="#settings-history">Change history</a>
+            </nav>
+            <div className="settings-sections">
+              <BackdropSettings />
+              <DailyUpdate
+                mode="settings"
+                running={Boolean(status?.jobs["daily"]?.running)}
+                rulingCount={status?.rulings}
+                notify={notify}
+                onSettingsSaved={() => setSettingsRevision((n) => n + 1)}
+              />
+              {ready && <Settings notify={notify} dailySettingsRevision={settingsRevision} />}
+            </div>
+          </div>
+        </>
+      )}
       {page === "triage" && historical && (
         <HistoricalTriage
           caseId={caseId}
@@ -156,18 +189,6 @@ export function TeamWorkspace({
           )}
           {page === "detail" && <Detail key={caseId} caseId={caseId} notify={notify} />}
           {page === "intake" && <AddRuling notify={notify} onOpen={openCase} />}
-          {page === "settings" && (
-            <>
-              <DailyUpdate
-                mode="settings"
-                running={Boolean(status?.jobs["daily"]?.running)}
-                rulingCount={status?.rulings}
-                notify={notify}
-                onSettingsSaved={() => setSettingsRevision((n) => n + 1)}
-              />
-              <Settings notify={notify} dailySettingsRevision={settingsRevision} />
-            </>
-          )}
           {page === "evaluation" && <Evaluation status={status} notify={notify} />}
         </>
       )}

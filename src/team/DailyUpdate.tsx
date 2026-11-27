@@ -129,7 +129,11 @@ export function DailyUpdate({
 
   if (!info) {
     return (
-      <section className="card mt-5" aria-label="Daily update">
+      <section
+        id={mode === "settings" ? "daily-update" : undefined}
+        className="card"
+        aria-label="Daily update"
+      >
         <p role="status">
           {error ? "Daily update status is unavailable." : "Loading daily update…"}
         </p>
@@ -231,7 +235,7 @@ export function DailyUpdate({
   return (
     <section
       id="daily-update"
-      className="card stack mb-6 scroll-mt-6"
+      className="card settings-card"
       aria-labelledby="daily-settings-title"
     >
       <div className="row spread">
@@ -251,8 +255,8 @@ export function DailyUpdate({
           Automatic daily check
         </label>
       </div>
-      <div className="grid g2">
-        <div className="inset stack">
+      <div className="settings-columns">
+        <div className="inset settings-inset">
           <label className="field">
             Run time (Zurich)
             <input
@@ -268,7 +272,7 @@ export function DailyUpdate({
               : "Automatic updates are off."}
           </p>
         </div>
-        <fieldset className="inset stack">
+        <fieldset className="inset settings-inset">
           <legend className="px-1 font-semibold">Look back by publication date</legend>
           <div className="row">
             <button
@@ -309,9 +313,12 @@ export function DailyUpdate({
               }}
             />
           </label>
-          <p className="faint">Next scheduled check covers publications since {info.next_since}.</p>
+          <p className="faint">
+            {info.settings.enabled ? "The next check" : "A manual check"} covers publications since{" "}
+            {info.next_since}.
+          </p>
         </fieldset>
-        <fieldset className="inset stack">
+        <fieldset className="inset settings-inset">
           <legend className="px-1 font-semibold">Summarise automatically</legend>
           {TIERS.map(([tier, label]) => (
             <label key={tier} className="row">
@@ -331,7 +338,7 @@ export function DailyUpdate({
             </label>
           ))}
         </fieldset>
-        <div className="inset stack">
+        <div className="inset settings-inset">
           <label className="field">
             Mark as new for (days)
             <input
@@ -369,7 +376,7 @@ export function DailyUpdate({
           </button>
         </div>
       </div>
-      <h3 className="pt-3">Recent runs</h3>
+      <h3 className="settings-subheading">Recent runs</h3>
       {info.runs.length ? (
         <div className="overflow-x-auto">
           <table className="mini">

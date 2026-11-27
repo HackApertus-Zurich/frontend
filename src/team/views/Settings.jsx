@@ -18,23 +18,48 @@ function WeightsCard({ s, notify, reload }) {
   const [th, setTh] = useState(s.thresholds);
   const [p, setP] = useState(null);
   const [base, setBase] = useState(null);
+  const [previewError, setPreviewError] = useState(false);
+  const [saving, setSaving] = useState(false);
   useEffect(() => {
-    api.post("/api/preview", { weights: s.weights, thresholds: s.thresholds }).then(setBase);
-  }, []);
+    let active = true;
+    api
+      .post("/api/preview", { weights: s.weights, thresholds: s.thresholds })
+      .then((result) => {
+        if (active) setBase(result);
+      })
+      .catch(() => {
+        if (active) setBase(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, [s.weights, s.thresholds]);
   useEffect(() => {
-    const t = setTimeout(
-      () =>
-        api
-          .post("/api/preview", { weights: w, thresholds: th })
-          .then(setP)
-          .catch(() => {}),
-      200,
-    );
-    return () => clearTimeout(t);
+    let active = true;
+    setPreviewError(false);
+    const timer = setTimeout(() => {
+      api
+        .post("/api/preview", { weights: w, thresholds: th })
+        .then((result) => {
+          if (active) setP(result);
+        })
+        .catch(() => {
+          if (active) {
+            setP(null);
+            setPreviewError(true);
+          }
+        });
+    }, 200);
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
   }, [w, th]);
   const total = w.llm + w.features + w.similarity;
   const norm = (k, v) => setW({ ...w, [k]: Math.round(v * 100) / 100 });
   const save = async () => {
+    if (!total) return;
+    setSaving(true);
     const n = {
       llm: +(w.llm / total).toFixed(3),
       features: +(w.features / total).toFixed(3),
@@ -46,6 +71,8 @@ function WeightsCard({ s, notify, reload }) {
       reload();
     } catch (e) {
       notify(e.message);
+    } finally {
+      setSaving(false);
     }
   };
   const reset = () => {
@@ -79,101 +106,143 @@ function WeightsCard({ s, notify, reload }) {
     ) : null;
   };
   return (
-    <div className="card stack" style={{ gridColumn: "1 / -1" }}>
-      <h3>Score weights</h3>
-      <div className="faint">
-        Score = model × w₁ + rules × w₂ + similarity × w₃ (weights are normalised to 100 %). The
-        preview recomputes instantly against Suva's list for Q4 2025 + Q1 2026, with no new model
-        calls.
+    <section className="card settings-card" aria-labelledby="score-settings-title">
+      <div>
+        <h3 id="score-settings-title">Relevance scoring</h3>
+        <p className="muted">
+          Weights show how much each signal contributes to the score. Their shares add up to 100%.
+        </p>
       </div>
-      <div className="grid g3">
-        {[
-          ["llm", "Apertus judgement"],
-          ["features", "Rules"],
-          ["similarity", "Similarity to Suva examples"],
-        ].map(([k, l]) => (
-          <label key={k} className="field">
-            {l}: <b>{Math.round((w[k] / total) * 100)} %</b>
-            <input
-              type="range"
-              min="0"
-              max="1"
-              step="0.05"
-              value={w[k]}
-              onChange={(e) => norm(k, Number(e.target.value))}
-            />
-          </label>
-        ))}
-      </div>
-      <div className="grid g2">
-        <label className="field">
-          Cutoff “high”: <b>{th.high}</b>
-          <input
-            type="range"
-            min="40"
-            max="95"
-            value={th.high}
-            onChange={(e) => setTh({ ...th, high: Number(e.target.value) })}
-          />
-        </label>
-        <label className="field">
-          Cutoff “moderate”: <b>{th.moderate}</b>
-          <input
-            type="range"
-            min="10"
-            max="80"
-            value={th.moderate}
-            onChange={(e) => setTh({ ...th, moderate: Number(e.target.value) })}
-          />
-        </label>
-      </div>
-      <table className="mini">
-        <thead>
-          <tr>
-            <th>Preview (backtest)</th>
-            <th className="num">Recall</th>
-            <th className="num">Precision</th>
-            <th className="num">F2</th>
-            <th className="num">found · flagged</th>
-          </tr>
-        </thead>
-        <tbody>
-          <M k="tier_high" label="Tier “high”" />
-          <M k="tier_high_or_moderate" label="“high” + “moderate”" />
-        </tbody>
-      </table>
-      {p?.q2 && (
-        <div className="faint">
-          Q2 2026 with these values: {p.q2.high} high · {p.q2.moderate} moderate · {p.q2.low} low
-          (currently {base?.q2?.high} / {base?.q2?.moderate} / {base?.q2?.low}).
+      <div className="settings-control-group">
+        <h4>Score weights</h4>
+        <div className="settings-columns settings-columns-three">
+          {[
+            ["llm", "Apertus assessment"],
+            ["features", "Rules"],
+            ["similarity", "Similarity to Suva examples"],
+          ].map(([key, label]) => (
+            <label key={key} className="field">
+              <span className="settings-range-label">
+                {label}
+                <output>{total ? `${Math.round((w[key] / total) * 100)}%` : "—"}</output>
+              </span>
+              <input
+                type="range"
+                min="0"
+                max="1"
+                step="0.05"
+                value={w[key]}
+                onChange={(event) => norm(key, Number(event.target.value))}
+              />
+            </label>
+          ))}
         </div>
-      )}
+      </div>
+      <div className="settings-control-group">
+        <h4>Relevance thresholds</h4>
+        <div className="settings-columns">
+          {[
+            ["high", "Highly relevant", 40, 95],
+            ["moderate", "Moderately relevant", 10, 80],
+          ].map(([key, label, min, max]) => (
+            <label key={key} className="field">
+              <span className="settings-range-label">
+                {label} <output>{th[key]}</output>
+              </span>
+              <input
+                type="range"
+                min={min}
+                max={max}
+                value={th[key]}
+                onChange={(event) => setTh({ ...th, [key]: Number(event.target.value) })}
+              />
+            </label>
+          ))}
+        </div>
+      </div>
+      <div className="settings-control-group">
+        <h4>Backtest preview</h4>
+        <p className="faint">
+          Estimates performance against Suva’s Q4 2025 and Q1 2026 reference list.
+        </p>
+        {p ? (
+          <div className="overflow-x-auto">
+            <table className="mini">
+              <thead>
+                <tr>
+                  <th scope="col">Relevance tier</th>
+                  <th scope="col" className="num">
+                    Recall
+                  </th>
+                  <th scope="col" className="num">
+                    Precision
+                  </th>
+                  <th scope="col" className="num">
+                    F2
+                  </th>
+                  <th scope="col" className="num">
+                    Found · flagged
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                <M k="tier_high" label="Highly relevant" />
+                <M k="tier_high_or_moderate" label="Highly and moderately relevant" />
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <p className="faint" role="status">
+            {previewError ? "Preview unavailable." : "Loading preview…"}
+          </p>
+        )}
+        {p?.q2 && (
+          <p className="settings-preview-note">
+            <strong>Q2 2026 preview</strong>
+            <span>
+              {p.q2.high} high · {p.q2.moderate} moderate · {p.q2.low} low
+            </span>
+            {base?.q2 && (
+              <span className="faint">
+                With saved settings: {base.q2.high} high · {base.q2.moderate} moderate ·{" "}
+                {base.q2.low} low
+              </span>
+            )}
+          </p>
+        )}
+      </div>
       <div className="row">
-        <button className="btn primary" onClick={save}>
-          Apply weights
+        <button className="btn primary" disabled={!total || saving} onClick={save}>
+          {saving ? "Applying…" : "Apply weights"}
         </button>
         <button className="btn" onClick={reset}>
-          Default (65/25/10, 64/45)
+          Reset to defaults
         </button>
+        {!total && <p className="faint">Set at least one weight above zero.</p>}
       </div>
-    </div>
+    </section>
   );
 }
 
 export default function Settings({ notify, dailySettingsRevision }) {
   const [s, setS] = useState(null);
+  const [loadError, setLoadError] = useState(false);
   const [prompt, setPrompt] = useState("triage_system.md");
   const [kw, setKw] = useState("");
 
   const load = () =>
-    api.get("/api/settings").then((x) => {
-      setS(x);
-      setKw(
-        Object.entries(x.custom_keywords || {})
-          .map(([k, v]) => `${k}: ${v}`)
-          .join("\n"),
-      );
-    });
+    api
+      .get("/api/settings")
+      .then((x) => {
+        setLoadError(false);
+        setS(x);
+        setKw(
+          Object.entries(x.custom_keywords || {})
+            .map(([k, v]) => `${k}: ${v}`)
+            .join("\n"),
+        );
+      })
+      .catch(() => setLoadError(true));
   useEffect(() => {
     load();
   }, []);
@@ -191,7 +260,21 @@ export default function Settings({ notify, dailySettingsRevision }) {
       });
     return () => request.abort();
   }, [dailySettingsRevision]);
-  if (!s) return <div className="card empty">Loading…</div>;
+  if (!s)
+    return (
+      <section id="relevance-settings" className="card" aria-label="Relevance and style">
+        <p role="status">
+          {loadError
+            ? "Could not load relevance and style settings."
+            : "Loading relevance and style settings…"}
+        </p>
+        {loadError && (
+          <button className="btn mt-3" onClick={load}>
+            Retry
+          </button>
+        )}
+      </section>
+    );
   const set = (k, v) => setS({ ...s, [k]: v });
 
   const save = async (part) => {
@@ -221,75 +304,86 @@ export default function Settings({ notify, dailySettingsRevision }) {
   };
 
   return (
-    <div className="stack">
-      <h2>Adjust relevance and style</h2>
-      <div className="muted">
-        Suva's lawyers decide what counts as relevant and how summaries read. Every approval and
-        correction feeds back automatically.
-      </div>
-      <div className="grid g2" style={{ marginTop: 18 }}>
+    <>
+      <section
+        id="relevance-settings"
+        className="settings-card"
+        aria-labelledby="relevance-settings-title"
+      >
+        <h2 id="relevance-settings-title">Relevance &amp; style</h2>
         <WeightsCard s={s} notify={notify} reload={load} />
-        <div className="card stack">
-          <h3>Redefine relevance</h3>
-          <label className="field">
-            Extra keywords (one per line, “word: weight 1–3”)
-            <textarea
-              style={{ minHeight: 110 }}
-              placeholder={"schleudertrauma: 3\nmilitärversicherung: 2"}
-              value={kw}
-              onChange={(e) => setKw(e.target.value)}
-            />
-          </label>
-          <label className="field">
-            Guidance learned from corrections ({s.relevance_notes.length})
-            <textarea
-              style={{ minHeight: 110 }}
-              value={s.relevance_notes.join("\n")}
-              onChange={(e) => set("relevance_notes", e.target.value.split("\n").filter(Boolean))}
-            />
-          </label>
-          <div>
-            <button className="btn primary" onClick={() => save("relevance")}>
-              Save relevance
-            </button>
+        <div className="settings-columns">
+          <div className="card settings-card">
+            <h3>Relevance guidance</h3>
+            <label className="field">
+              Extra keywords
+              <span className="faint">One keyword per line, with a weight from 1 to 3.</span>
+              <textarea
+                rows={4}
+                placeholder={"schleudertrauma: 3\nmilitärversicherung: 2"}
+                value={kw}
+                onChange={(e) => setKw(e.target.value)}
+              />
+            </label>
+            <label className="field">
+              Guidance learned from corrections ({s.relevance_notes.length})
+              <textarea
+                rows={4}
+                value={s.relevance_notes.join("\n")}
+                onChange={(e) => set("relevance_notes", e.target.value.split("\n").filter(Boolean))}
+              />
+            </label>
+            <div>
+              <button className="btn primary" onClick={() => save("relevance")}>
+                Save relevance
+              </button>
+            </div>
+          </div>
+
+          <div className="card settings-card">
+            <h3>Summary style</h3>
+            <label className="field">
+              German summary instructions
+              <textarea
+                rows={4}
+                placeholder="Start with the outcome and include full BGE citations."
+                value={s.style_note_de}
+                onChange={(e) => set("style_note_de", e.target.value)}
+              />
+            </label>
+            <label className="field">
+              French summary instructions
+              <textarea
+                rows={4}
+                placeholder="State the outcome of the proceedings."
+                value={s.style_note_fr}
+                onChange={(e) => set("style_note_fr", e.target.value)}
+              />
+            </label>
+            <div>
+              <button className="btn primary" onClick={() => save("style")}>
+                Save style
+              </button>
+            </div>
+            <div className="faint">
+              Approved summaries automatically become style examples for similar rulings.
+            </div>
           </div>
         </div>
+      </section>
 
-        <div className="card stack">
-          <h3>Adjust summaries</h3>
-          <label className="field">
-            Extra instructions for German summaries
-            <textarea
-              style={{ minHeight: 110 }}
-              placeholder="e.g. always start with the outcome; full BGE citations"
-              value={s.style_note_de}
-              onChange={(e) => set("style_note_de", e.target.value)}
-            />
-          </label>
-          <label className="field">
-            Extra instructions for French summaries
-            <textarea
-              style={{ minHeight: 110 }}
-              placeholder="e.g. always state the outcome of the proceedings"
-              value={s.style_note_fr}
-              onChange={(e) => set("style_note_fr", e.target.value)}
-            />
-          </label>
-          <div>
-            <button className="btn primary" onClick={() => save("style")}>
-              Save style
-            </button>
-          </div>
-          <div className="faint">
-            Approved summaries automatically become style examples for similar rulings.
-          </div>
-        </div>
-      </div>
-
-      <div className="card stack" style={{ marginTop: 22 }}>
+      <section
+        id="model-instructions"
+        className="card settings-card"
+        aria-labelledby="model-instructions-title"
+      >
         <div className="row spread">
-          <h3>Model instructions</h3>
-          <select value={prompt} onChange={(e) => setPrompt(e.target.value)}>
+          <h2 id="model-instructions-title">Model instructions</h2>
+          <select
+            aria-label="Instruction file"
+            value={prompt}
+            onChange={(e) => setPrompt(e.target.value)}
+          >
             {Object.keys(s.prompts).map((k) => (
               <option key={k} value={k}>
                 {PROMPT_LABEL[k] || k}
@@ -298,7 +392,9 @@ export default function Settings({ notify, dailySettingsRevision }) {
           </select>
         </div>
         <textarea
-          style={{ minHeight: 280, fontFamily: "ui-monospace, Menlo, monospace", fontSize: 13 }}
+          aria-label={PROMPT_LABEL[prompt] || prompt}
+          className="settings-prompt"
+          rows={10}
           value={s.prompts[prompt]}
           onChange={(e) => set("prompts", { ...s.prompts, [prompt]: e.target.value })}
         />
@@ -307,11 +403,18 @@ export default function Settings({ notify, dailySettingsRevision }) {
             Save instruction
           </button>
         </div>
-      </div>
+      </section>
 
-      <div style={{ marginTop: 22 }}>
-        <History items={s.history} title="History: who changed what, and when" withCase />
-      </div>
-    </div>
+      <section id="settings-history" className="settings-card" aria-label="Change history">
+        {s.history?.length ? (
+          <History items={s.history} title="Change history" withCase />
+        ) : (
+          <div className="card settings-card">
+            <h2>Change history</h2>
+            <p className="faint">No changes recorded yet.</p>
+          </div>
+        )}
+      </section>
+    </>
   );
 }
