@@ -61,8 +61,19 @@ export function Toolbar() {
           alt="Suva"
           width={374}
           height={150}
-          className="pointer-events-none absolute -bottom-1 right-0 w-12 -rotate-12 mix-blend-multiply"
+          className="pointer-events-none absolute -bottom-1 right-0 w-12 -rotate-12"
+          style={{ filter: "url(#suva-wordmark-transparency)" }}
         />
+        <svg aria-hidden="true" width="0" height="0" className="absolute">
+          <filter id="suva-wordmark-transparency" colorInterpolationFilters="sRGB">
+            {/* Use the blue channel to recover the orange ink's opacity against white. */}
+            <feColorMatrix
+              type="matrix"
+              values="0 0 0 0 .95  0 0 0 0 .45  0 0 0 0 .15  0 0 -1.18 0 1.18"
+            />
+            <feComposite in2="SourceGraphic" operator="in" />
+          </filter>
+        </svg>
       </Link>
       <nav aria-label="Main navigation" className="main-nav">
         {tabs.map((tab) => (
