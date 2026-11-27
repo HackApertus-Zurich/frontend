@@ -96,8 +96,9 @@ const Row = memo(function Row({ r, onOpen, highlighted = false }) {
   );
 });
 
-export default function Triage({ status, notify, onOpen, caseId }) {
+export default function Triage({ status, notify, onOpen, caseId, query }) {
   const [win, setWin] = useState(() => {
+    if (query) return "all";
     try {
       const saved = localStorage.getItem("win");
       return Object.hasOwn(WINDOWS, saved) ? saved : "q2";
@@ -105,7 +106,7 @@ export default function Triage({ status, notify, onOpen, caseId }) {
       return "q2";
     }
   });
-  const [rows, setRows] = useState(() => (caseId ? null : cache[win] || null));
+  const [rows, setRows] = useState(() => (caseId || query ? null : cache[win] || null));
   const [error, setError] = useState("");
   const [limit, setLimit] = useState(PAGE);
   const more = useRef(null);
@@ -117,13 +118,17 @@ export default function Triage({ status, notify, onOpen, caseId }) {
   const w = WINDOWS[win];
 
   const load = (signal) => {
-    const qs = caseId
-      ? `?case_id=${encodeURIComponent(caseId)}`
-      : w.start
-        ? `?start=${w.start}&end=${w.end}`
-        : "";
+    const params = new URLSearchParams();
+    if (caseId) params.set("case_id", caseId);
+    else {
+      if (w.start) {
+        params.set("start", w.start);
+        params.set("end", w.end);
+      }
+      if (query) params.set("q", query);
+    }
     api
-      .get("/api/rulings" + qs, signal)
+      .get(`/api/rulings?${params}`, signal)
       .then((d) => {
         if (signal?.aborted) return;
         setError("");
@@ -133,7 +138,7 @@ export default function Triage({ status, notify, onOpen, caseId }) {
             .join(" ")
             .toLowerCase();
         });
-        if (!caseId) cache[win] = d;
+        if (!caseId && !query) cache[win] = d;
         setRows(d);
       })
       .catch((e) => {
@@ -142,14 +147,14 @@ export default function Triage({ status, notify, onOpen, caseId }) {
   };
   useEffect(() => {
     try {
-      if (!caseId) localStorage.setItem("win", win);
+      if (!caseId && !query) localStorage.setItem("win", win);
     } catch {}
     const request = new AbortController();
-    setRows(caseId ? null : cache[win] || null);
+    setRows(caseId || query ? null : cache[win] || null);
     setError("");
     load(request.signal);
     return () => request.abort();
-  }, [caseId, win]);
+  }, [caseId, query, win]);
   const dq = useDeferredValue(q);
   const running = status && Object.values(status.jobs || {}).some((j) => j.running);
   const wasRunning = useRef(false);
@@ -163,12 +168,12 @@ export default function Triage({ status, notify, onOpen, caseId }) {
       request.abort();
       clearInterval(timer);
     };
-  }, [running, win]);
+  }, [running, win, query]);
 
   const counts = useMemo(() => {
     const c = { high: 0, moderate: 0, low: 0, edge: 0, verified: 0 };
     (rows || []).forEach((r) => {
-      c[r.tier] = (c[r.tier] || 0) + 1;
+      if (r.tier) c[r.tier] = (c[r.tier] || 0) + 1;
       if (r.edge && r.tier !== "low") c.edge++;
       if (r.verified_by > 0) c.verified++;
     });
@@ -286,10 +291,23 @@ export default function Triage({ status, notify, onOpen, caseId }) {
       <div className="row spread">
         <div>
           <h2>Federal Supreme Court rulings – {w.label}</h2>
-          <div className="muted">
-            Decided in the selected quarter, sorted by relevance for Suva. Every tier comes with a
-            reason and quotes from the ruling.
-          </div>
+          {query ? (
+            <div className="row">
+              <p className="muted" role="status">
+                {rows
+                  ? `${rows.length.toLocaleString("en-GB")} team matches for “${query}”`
+                  : `Full-text search: “${query}”`}
+              </p>
+              <Link className="btn sm" to="/list" search={{ source: "team" }}>
+                Clear search
+              </Link>
+            </div>
+          ) : (
+            <div className="muted">
+              Decided in the selected quarter, sorted by relevance for Suva. Every tier comes with a
+              reason and quotes from the ruling.
+            </div>
+          )}
         </div>
         <div className="tabs">
           {Object.entries(WINDOWS).map(([k, v]) => (
@@ -306,7 +324,7 @@ export default function Triage({ status, notify, onOpen, caseId }) {
 
       <div className="grid g6" style={{ marginTop: 18 }}>
         {[
-          ["all", "All rulings", rows?.length || 0],
+          ["all", query ? "All matches" : "All rulings", rows?.length || 0],
           ["high", "Highly relevant", counts.high],
           ["moderate", "Moderate", counts.moderate],
           ["low", "Low", counts.low],
@@ -333,7 +351,7 @@ export default function Triage({ status, notify, onOpen, caseId }) {
               type="search"
               aria-label="Search team judgments"
               className="search"
-              placeholder="Search: ruling, topic, keyword…"
+              placeholder={query ? "Filter matching rows…" : "Search: ruling, topic, keyword…"}
               value={q}
               onChange={(e) => setQ(e.target.value)}
             />
@@ -414,7 +432,11 @@ export default function Triage({ status, notify, onOpen, caseId }) {
         ) : rows === null ? (
           <div className="empty">Loading…</div>
         ) : view.length === 0 ? (
-          <div className="empty">No rulings in this period. Fetch rulings or add a ruling.</div>
+          <div className="empty">
+            {query
+              ? "No matching judgments with the current filters."
+              : "No rulings in this period. Fetch rulings or add a ruling."}
+          </div>
         ) : (
           <table className="table">
             <thead>

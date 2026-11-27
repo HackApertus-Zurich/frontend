@@ -15,7 +15,7 @@ export const Route = createFileRoute("/list")({
   } => ({
     ...(s["source"] === "team" || s["source"] === "local" ? { source: s["source"] } : {}),
     ...(typeof s["caseId"] === "string" && s["caseId"].length <= 80 ? { caseId: s["caseId"] } : {}),
-    ...(typeof s["q"] === "string" ? { q: s["q"] } : {}),
+    ...(typeof s["q"] === "string" ? { q: s["q"].trim().slice(0, 160) } : {}),
     ...(typeof s["status"] === "string" ? { status: s["status"] } : {}),
     ...(typeof s["sort"] === "string" ? { sort: s["sort"] } : {}),
   }),
@@ -29,7 +29,8 @@ export const Route = createFileRoute("/list")({
 function ListPage() {
   const s = Route.useSearch();
   const navigate = Route.useNavigate();
-  if (s.source === "team") return <TeamWorkspace page="triage" caseId={s.caseId ?? ""} />;
+  if (s.source === "team")
+    return <TeamWorkspace page="triage" caseId={s.caseId ?? ""} query={s.q ?? ""} />;
   return (
     <>
       <nav aria-label="Judgment library" className="list-page library-switch">
@@ -41,7 +42,7 @@ function ListPage() {
           </Button>
         )}
         <Button asChild variant="outline">
-          <Link to="/list" search={{ source: "team" }}>
+          <Link to="/list" search={{ source: "team", ...(s.q ? { q: s.q } : {}) }}>
             Open team triage
           </Link>
         </Button>

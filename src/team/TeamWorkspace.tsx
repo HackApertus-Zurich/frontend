@@ -17,7 +17,15 @@ type TeamStatus = {
 };
 type TeamPage = "triage" | "detail" | "intake" | "settings" | "evaluation";
 
-export function TeamWorkspace({ page, caseId = "" }: { page: TeamPage; caseId?: string }) {
+export function TeamWorkspace({
+  page,
+  caseId = "",
+  query = "",
+}: {
+  page: TeamPage;
+  caseId?: string;
+  query?: string;
+}) {
   const navigate = useNavigate();
   const [status, setStatus] = useState<TeamStatus | null>(null);
   const [connection, setConnection] = useState<"connecting" | "ready" | "unavailable">(
@@ -63,8 +71,12 @@ export function TeamWorkspace({ page, caseId = "" }: { page: TeamPage; caseId?: 
       <header className="team-toolbar input-glass">
         <nav aria-label="Team workspace" className="row">
           {page === "triage" ? (
-            <Link className="btn" to="/list" search={{ source: "local" }}>
-              Historical library
+            <Link
+              className="btn"
+              to="/list"
+              search={{ source: "local", ...(query ? { q: query } : {}) }}
+            >
+              {query ? "Historical matches" : "Historical library"}
             </Link>
           ) : (
             <Link className="btn" to="/list" search={{ source: "team" }}>
@@ -104,11 +116,12 @@ export function TeamWorkspace({ page, caseId = "" }: { page: TeamPage; caseId?: 
         <>
           {page === "triage" && (
             <Triage
-              key={caseId}
+              key={JSON.stringify([caseId, query])}
               status={status}
               notify={notify}
               onOpen={openCase}
               caseId={caseId}
+              query={query}
             />
           )}
           {page === "detail" && <Detail key={caseId} caseId={caseId} notify={notify} />}

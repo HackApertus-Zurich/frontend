@@ -1,6 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { ArrowUpRight, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { findHistoricalJudgments } from "@/lib/judgment-search";
 import { reviewStatuses, useNotebook } from "@/lib/use-notebook";
 export function CaseList({
   caseId,
@@ -20,15 +21,22 @@ export function CaseList({
   onSort: (sort: string) => void;
 }) {
   const nb = useNotebook();
-  const query = q.trim().toLowerCase();
+  const query = q.trim();
+  const fullTextIds =
+    query.length >= 2
+      ? new Set(findHistoricalJudgments(nb.cases, query).map((hit) => hit.id))
+      : null;
   const rows = nb.cases
     .filter((c) =>
       caseId
         ? c.id === caseId
         : (status === "All" || (c.status !== "awaiting" && nb.status(c.id) === status)) &&
-          [c.title, c.id, c.sourceTitle ?? "", ...c.summaries.de, ...c.summaries.fr].some((text) =>
-            text.toLowerCase().includes(query),
-          ),
+          (fullTextIds
+            ? fullTextIds.has(c.id)
+            : !query ||
+              [c.title, c.id, c.sourceTitle ?? "", ...c.summaries.de, ...c.summaries.fr].some(
+                (text) => text.toLowerCase().includes(query.toLowerCase()),
+              )),
     )
     .sort((a, b) =>
       sort === "decision"

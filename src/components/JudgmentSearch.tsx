@@ -63,7 +63,7 @@ export function JudgmentSearch() {
         if (query.length < 2) return;
         setFocused(false);
         setValue("");
-        void navigate({ to: "/search", search: { q: query } });
+        void navigate({ to: "/list", search: { source: "team", q: query } });
       }}
       onBlur={(event) => {
         if (!event.currentTarget.contains(event.relatedTarget)) setFocused(false);
@@ -119,8 +119,8 @@ export function JudgmentSearch() {
           </ul>
           {total > 0 && (
             <Link
-              to="/search"
-              search={{ q: query }}
+              to="/list"
+              search={{ source: "team", q: query }}
               onMouseDown={(event) => event.preventDefault()}
               onClick={() => {
                 setFocused(false);
