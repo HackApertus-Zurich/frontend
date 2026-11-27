@@ -244,14 +244,28 @@
   align-items: center;
   gap: 16px;
 }
-.brand-mark {
-  display: grid;
-  place-items: center;
-  width: 38px;
-  height: 38px;
-  border-radius: 50%;
-  font-size: 27px;
-  font-weight: 500;
+.header-actions,
+.header-commands {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}
+.header-search {
+  flex: 1 1 12rem;
+  max-width: 14rem;
+}
+.header-search label:focus-within {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+.header-search-results {
+  position: absolute;
+  top: calc(100% + 0.5rem);
+  right: 0;
+  z-index: 30;
+  width: min(26rem, calc(100vw - 2rem));
+  background: var(--glass-strong);
 }
 .main-nav {
   display: flex;
@@ -510,8 +524,22 @@
   .nav-item {
     padding: 9px 12px;
   }
-  .app-header > a > span:last-child {
-    display: none;
+  .header-actions {
+    display: contents;
+  }
+  .header-commands {
+    grid-column: 3;
+    grid-row: 1;
+  }
+  .header-search {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    max-width: none;
+  }
+  .header-search-results {
+    left: 0;
+    right: auto;
+    width: min(26rem, 100%);
   }
   .dashboard-grid {
     margin-top: 45px;
@@ -549,12 +577,11 @@
     width: fit-content;
     justify-self: center;
   }
-  .app-header > div {
+  .header-commands {
     grid-column: 2;
-    grid-row: 1;
   }
-  .app-header > a > span:last-child {
-    display: block;
+  .header-search {
+    grid-row: 3;
   }
   .nav-item {
     padding: 8px 16px;
