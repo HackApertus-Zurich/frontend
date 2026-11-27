@@ -15,6 +15,7 @@ import { Route as EvaluationRouteImport } from './routes/evaluation'
 import { Route as GoRouteImport } from './routes/go'
 import { Route as IntakeRouteImport } from './routes/intake'
 import { Route as ListRouteImport } from './routes/list'
+import { Route as SearchRouteImport } from './routes/search'
 import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as StudyRouteImport } from './routes/study'
 
@@ -48,6 +49,11 @@ const ListRoute = ListRouteImport.update({
   path: '/list',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SearchRoute = SearchRouteImport.update({
+  id: '/search',
+  path: '/search',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SettingsRoute = SettingsRouteImport.update({
   id: '/settings',
   path: '/settings',
@@ -66,6 +72,7 @@ export interface FileRoutesByFullPath {
   '/go': typeof GoRoute
   '/intake': typeof IntakeRoute
   '/list': typeof ListRoute
+  '/search': typeof SearchRoute
   '/settings': typeof SettingsRoute
   '/study': typeof StudyRoute
 }
@@ -76,6 +83,7 @@ export interface FileRoutesByTo {
   '/go': typeof GoRoute
   '/intake': typeof IntakeRoute
   '/list': typeof ListRoute
+  '/search': typeof SearchRoute
   '/settings': typeof SettingsRoute
   '/study': typeof StudyRoute
 }
@@ -87,6 +95,7 @@ export interface FileRoutesById {
   '/go': typeof GoRoute
   '/intake': typeof IntakeRoute
   '/list': typeof ListRoute
+  '/search': typeof SearchRoute
   '/settings': typeof SettingsRoute
   '/study': typeof StudyRoute
 }
@@ -99,6 +108,7 @@ export interface FileRouteTypes {
     | '/go'
     | '/intake'
     | '/list'
+    | '/search'
     | '/settings'
     | '/study'
   fileRoutesByTo: FileRoutesByTo
@@ -109,6 +119,7 @@ export interface FileRouteTypes {
     | '/go'
     | '/intake'
     | '/list'
+    | '/search'
     | '/settings'
     | '/study'
   id:
@@ -119,6 +130,7 @@ export interface FileRouteTypes {
     | '/go'
     | '/intake'
     | '/list'
+    | '/search'
     | '/settings'
     | '/study'
   fileRoutesById: FileRoutesById
@@ -130,6 +142,7 @@ export interface RootRouteChildren {
   GoRoute: typeof GoRoute
   IntakeRoute: typeof IntakeRoute
   ListRoute: typeof ListRoute
+  SearchRoute: typeof SearchRoute
   SettingsRoute: typeof SettingsRoute
   StudyRoute: typeof StudyRoute
 }
@@ -178,6 +191,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ListRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/search': {
+      id: '/search'
+      path: '/search'
+      fullPath: '/search'
+      preLoaderRoute: typeof SearchRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/settings': {
       id: '/settings'
       path: '/settings'
@@ -202,6 +222,7 @@ const rootRouteChildren: RootRouteChildren = {
   GoRoute: GoRoute,
   IntakeRoute: IntakeRoute,
   ListRoute: ListRoute,
+  SearchRoute: SearchRoute,
   SettingsRoute: SettingsRoute,
   StudyRoute: StudyRoute,
 }

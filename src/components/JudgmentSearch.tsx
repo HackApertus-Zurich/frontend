@@ -1,46 +1,21 @@
 import { useEffect, useId, useRef, useState } from "react";
-import { useNavigate } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 import { Search } from "lucide-react";
 import { useNotebook } from "@/lib/use-notebook";
-import { api } from "@/team/api";
-
-type Excerpt = { before: string; match: string; after: string };
-type SearchHit = { case_id: string; title: string | null; excerpt: Excerpt | null };
-const fold = (text: string) => text.toLocaleLowerCase().replaceAll("ß", "ss");
-
-function localExcerpt(fields: string[], terms: string[]) {
-  for (const field of fields) {
-    const text = field.replace(/\s+/g, " ").trim();
-    for (const term of terms) {
-      const position = fold(text).indexOf(term);
-      if (position < 0) continue;
-      // Match offsets in the displayed text, including characters that expand when folded.
-      const characters = Array.from(text);
-      let offset = 0;
-      let start = 0;
-      let end = 0;
-      for (const character of characters) {
-        if (offset < position) start += character.length;
-        if (offset < position + term.length) end += character.length;
-        else break;
-        offset += fold(character).length;
-      }
-      return {
-        before: (start > 48 ? "…" : "") + text.slice(Math.max(0, start - 48), start),
-        match: text.slice(start, end),
-        after: text.slice(end, end + 72) + (end + 72 < text.length ? "…" : ""),
-      };
-    }
-  }
-  return null;
-}
+import {
+  findHistoricalJudgments,
+  searchTeamJudgments,
+  type JudgmentHit,
+  type SearchPage,
+} from "@/lib/judgment-search";
+import { JudgmentResultContent } from "./JudgmentResultContent";
 
 export function JudgmentSearch() {
   const nb = useNotebook();
   const navigate = useNavigate();
   const [value, setValue] = useState("");
   const [focused, setFocused] = useState(false);
-  const [response, setResponse] = useState<{ query: string; hits: SearchHit[]; failed: boolean }>();
+  const [response, setResponse] = useState<{ query: string; page: SearchPage; failed: boolean }>();
   const input = useRef<HTMLInputElement>(null);
   const list = useRef<HTMLUListElement>(null);
   const resultsId = useId();
@@ -53,13 +28,11 @@ export function JudgmentSearch() {
     const request = new AbortController();
     const timer = window.setTimeout(async () => {
       try {
-        const hits: SearchHit[] = await api.get(
-          `/api/search?q=${encodeURIComponent(query)}`,
-          request.signal,
-        );
-        if (!request.signal.aborted) setResponse({ query, hits, failed: false });
+        const page = await searchTeamJudgments(query, 12, 0, request.signal);
+        if (!request.signal.aborted) setResponse({ query, page, failed: false });
       } catch {
-        if (!request.signal.aborted) setResponse({ query, hits: [], failed: true });
+        if (!request.signal.aborted)
+          setResponse({ query, page: { hits: [], total: 0 }, failed: true });
       }
     }, 220);
     return () => {
@@ -68,36 +41,11 @@ export function JudgmentSearch() {
     };
   }, [open, query]);
 
-  const terms = fold(query).split(/\s+/);
-  const local = open
-    ? nb.cases
-        .flatMap((c) => {
-          const fields = [
-            ...(c.judgment ?? []).map(({ text }) => text),
-            ...c.summaries.de,
-            ...c.summaries.fr,
-            c.title,
-            c.sourceTitle ?? "",
-            c.id,
-          ];
-          const corpus = fold(fields.join(" "));
-          if (!terms.every((term) => corpus.includes(term))) return [];
-          const excerpt = localExcerpt(fields, [terms.join(" "), ...terms]);
-          return [{ id: c.id, title: c.title, team: false, excerpt }];
-        })
-        .slice(0, 6)
-    : [];
-  const results = [
-    ...(current?.hits ?? []).map((hit) => ({
-      id: hit.case_id,
-      title: hit.title,
-      excerpt: hit.excerpt,
-      team: true,
-    })),
-    ...local,
-  ];
+  const local = open ? findHistoricalJudgments(nb.cases, query) : [];
+  const results = [...(current?.page.hits ?? []), ...local.slice(0, 6)];
+  const total = (current?.page.total ?? 0) + local.length;
 
-  function select(result: (typeof results)[number]) {
+  function select(result: JudgmentHit) {
     setFocused(false);
     setValue("");
     void navigate({
@@ -112,7 +60,10 @@ export function JudgmentSearch() {
       className="header-search relative min-w-0"
       onSubmit={(event) => {
         event.preventDefault();
-        if (results[0]) select(results[0]);
+        if (query.length < 2) return;
+        setFocused(false);
+        setValue("");
+        void navigate({ to: "/search", search: { q: query } });
       }}
       onBlur={(event) => {
         if (!event.currentTarget.contains(event.relatedTarget)) setFocused(false);
@@ -161,32 +112,34 @@ export function JudgmentSearch() {
                   onClick={() => select(result)}
                   className="block w-full rounded-xl px-3 py-2.5 text-left text-sm hover:bg-secondary focus-visible:bg-secondary"
                 >
-                  <span className="block font-mono text-xs text-muted-foreground">
-                    {result.id} · {result.team ? "Team" : "Historical library"}
-                  </span>
-                  {result.title ?? "Federal Supreme Court judgment"}
-                  {result.excerpt && (
-                    <span className="mt-1 block text-xs leading-relaxed text-muted-foreground">
-                      {result.excerpt.before}
-                      <mark className="rounded bg-highlight px-0.5 font-semibold text-foreground">
-                        {result.excerpt.match}
-                      </mark>
-                      {result.excerpt.after}
-                    </span>
-                  )}
+                  <JudgmentResultContent hit={result} />
                 </button>
               </li>
             ))}
           </ul>
-          <p role="status" className="px-3 py-2 text-xs text-muted-foreground">
-            {!current
-              ? "Searching team judgments…"
-              : current.failed
-                ? "Team search is unavailable. Historical library results are still available."
-                : results.length
-                  ? `${results.length} results shown`
+          {total > 0 && (
+            <Link
+              to="/search"
+              search={{ q: query }}
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={() => {
+                setFocused(false);
+                setValue("");
+              }}
+              className="mt-1 block rounded-full border px-3 py-2 text-center text-sm font-semibold hover:bg-secondary"
+            >
+              Show all {total.toLocaleString("en-GB")} results
+            </Link>
+          )}
+          {(!current || current.failed || !total) && (
+            <p role="status" className="px-3 py-2 text-xs text-muted-foreground">
+              {!current
+                ? "Searching team judgments…"
+                : current.failed
+                  ? "Team search is unavailable. Historical library results are still available."
                   : "No matching judgments."}
-          </p>
+            </p>
+          )}
         </div>
       )}
     </form>
