@@ -903,6 +903,7 @@
 
 /* Settings */
 .settings-workspace {
+  --settings-gap: 1.1rem;
   width: min(100%, 74rem);
   font-size: 0.9375rem;
   line-height: 1.55;
@@ -960,19 +961,23 @@
     display: grid;
     min-width: 0;
     align-content: start;
-    gap: 1.1rem;
+    gap: var(--settings-gap);
   }
-  .settings-sections {
-    gap: 1.6rem;
+  .settings-sections > .card + .card,
+  .settings-columns > .card + .card {
+    margin-top: 0;
   }
   .settings-sections section {
     scroll-margin-top: 1.25rem;
   }
   .settings-columns {
     display: grid;
-    gap: 0.85rem;
+    gap: var(--settings-gap);
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    align-items: start;
+    align-items: stretch;
+  }
+  .settings-backdrop-options {
+    gap: var(--settings-gap);
   }
   .settings-columns-three {
     grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -986,9 +991,6 @@
     border: 1px solid var(--team-border);
     border-radius: 1.25rem;
     box-shadow: none;
-  }
-  .settings-equal-columns {
-    align-items: stretch;
   }
   .daily-widget {
     display: grid;

@@ -7,9 +7,17 @@ export function BackdropSettings() {
   const { backdrop, choose } = useBackdrop();
 
   return (
-    <section id="appearance" className="card" aria-labelledby="settings-backdrop-heading">
+    <section
+      id="appearance"
+      className="card settings-card"
+      aria-labelledby="settings-backdrop-heading"
+    >
       <h2 id="settings-backdrop-heading">Platform background</h2>
-      <div className="mt-4 grid gap-2 sm:grid-cols-3" role="group" aria-label="Platform background">
+      <div
+        className="settings-backdrop-options grid sm:grid-cols-3"
+        role="group"
+        aria-label="Platform background"
+      >
         {backdrops.map((option) => (
           <Button
             key={option.id}

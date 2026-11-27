@@ -312,7 +312,7 @@ export default function Settings({ notify, dailySettingsRevision }) {
         aria-labelledby="relevance-settings-title"
       >
         <WeightsCard s={s} notify={notify} reload={load} />
-        <div className="settings-columns settings-equal-columns">
+        <div className="settings-columns">
           <div className="card settings-card settings-edit-card">
             <h3>Relevance guidance</h3>
             <label className="field">

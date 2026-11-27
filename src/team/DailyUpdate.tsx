@@ -265,7 +265,7 @@ export function DailyUpdate({
           Automatic daily check
         </label>
       </div>
-      <div className="settings-columns settings-equal-columns">
+      <div className="settings-columns">
         <DailyWidget title="Run time (Zurich)">
           <input
             aria-label="Daily run time in Zurich"
