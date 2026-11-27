@@ -44,11 +44,56 @@ function isH3SwallowedErrorBody(body: string): boolean {
   }
 }
 
+// Self-hosted deployments (Docker / Azure Container Apps) set URTEILSRADAR_API_URL at runtime and
+// this server forwards /api/* to the Urteilsradar backend, so the browser keeps calling same-origin
+// /api (as with the Vite dev proxy). Unset (e.g. Lovable hosting): /api is not proxied.
+function apiTarget(): string | undefined {
+  const env = typeof process !== "undefined" ? process.env : undefined;
+  return env?.["URTEILSRADAR_API_URL"]?.trim().replace(/\/+$/, "") || undefined;
+}
+
+function isApiPath(pathname: string): boolean {
+  return pathname === "/api" || pathname.startsWith("/api/");
+}
+
+async function proxyApi(request: Request, target: string): Promise<Response> {
+  const url = new URL(request.url);
+  const headers = new Headers(request.headers);
+  headers.delete("host");
+  // Ask for an uncompressed body: fetch would decode it but keep content-encoding (see below).
+  headers.delete("accept-encoding");
+  const hasBody = request.method !== "GET" && request.method !== "HEAD";
+  try {
+    const upstream = await fetch(target + url.pathname + url.search, {
+      method: request.method,
+      headers,
+      body: hasBody ? request.body : undefined,
+      redirect: "manual",
+      ...(hasBody ? { duplex: "half" } : {}),
+    } as RequestInit);
+    const out = new Headers(upstream.headers);
+    out.delete("content-encoding");
+    out.delete("content-length");
+    return new Response(upstream.body, {
+      status: upstream.status,
+      statusText: upstream.statusText,
+      headers: out,
+    });
+  } catch (error) {
+    console.error("API proxy error", error);
+    return Response.json({ detail: "Backend not reachable" }, { status: 502 });
+  }
+}
+
 // Hosting compresses every response at the edge. Never compress a body (gzip, brotli,
 // CompressionStream) or set content-encoding here or in a server route: the body gets encoded
 // twice and renders garbled.
 export default {
   async fetch(request: Request, env: unknown, ctx: unknown) {
+    const target = apiTarget();
+    if (target && isApiPath(new URL(request.url).pathname)) {
+      return proxyApi(request, target);
+    }
     try {
       const handler = await getServerEntry();
       const response = await handler.fetch(request, env, ctx);
