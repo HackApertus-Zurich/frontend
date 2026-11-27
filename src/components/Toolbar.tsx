@@ -51,11 +51,8 @@ export function Toolbar() {
   const list = nb.cases.filter((c) => (c.id + c.title).toLowerCase().includes(q.toLowerCase()));
   return (
     <header className="app-header">
-      <Link to="/" className="flex min-w-0 items-center gap-2.5">
-        <span className="brand-mark">s.</span>
-        <span className="min-w-0 text-sm font-medium">
-          Suva<span className="block text-[10px] text-muted-foreground">Case Law Notebook</span>
-        </span>
+      <Link to="/" className="min-w-0 text-xl font-bold tracking-tight">
+        iudicatum
       </Link>
       <nav aria-label="Main navigation" className="main-nav">
         {tabs.map((tab) => (
