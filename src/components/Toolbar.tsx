@@ -162,7 +162,7 @@ export function Toolbar() {
         </Button>
       </div>
       <Dialog open={addOpen} onOpenChange={setAddOpen}>
-        <DialogContent className="glass-dialog max-h-[85dvh] overflow-y-auto rounded-2xl p-6 sm:max-w-xl">
+        <DialogContent className="glass-dialog h-[min(37rem,85dvh)] content-start overflow-y-auto rounded-2xl p-6 sm:max-w-xl">
           <DialogHeader>
             <DialogTitle>Add judgment</DialogTitle>
             <DialogDescription>
