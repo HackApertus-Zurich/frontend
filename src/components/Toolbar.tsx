@@ -2,18 +2,15 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import {
   ArrowUpRight,
-  Check,
   LayoutDashboard,
   Layers,
   BookOpen,
   List,
-  Palette,
   Plus,
   Settings2,
 } from "lucide-react";
 import { JudgmentSearch } from "@/components/JudgmentSearch";
 import { Button } from "@/components/ui/button";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import {
   Dialog,
   DialogContent,
@@ -22,8 +19,6 @@ import {
   DialogDescription,
 } from "@/components/ui/dialog";
 import { useNotebook } from "@/lib/use-notebook";
-import { useBackdrop } from "@/lib/use-backdrop";
-import { backdrops } from "@/lib/backdrops";
 import { apertusLive } from "@/lib/apertus";
 
 import AddRuling from "@/team/views/AddRuling";
@@ -40,9 +35,7 @@ const tabs = [
 ] as const;
 export function Toolbar() {
   const nb = useNotebook();
-  const bd = useBackdrop();
   const navigate = useNavigate();
-  const [bdOpen, setBdOpen] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
   const [url, setUrl] = useState("");
   const [teamIntakeMessage, setTeamIntakeMessage] = useState("");
@@ -90,41 +83,6 @@ export function Toolbar() {
       <div className="header-actions">
         <JudgmentSearch />
         <div className="header-commands">
-          <Popover open={bdOpen} onOpenChange={setBdOpen}>
-            <PopoverTrigger asChild>
-              <Button
-                variant="ghost"
-                size="icon"
-                aria-label="Choose backdrop"
-                title="Choose backdrop"
-              >
-                <Palette />
-              </Button>
-            </PopoverTrigger>
-            <PopoverContent className="glass-dialog w-[min(20rem,90vw)] rounded-2xl p-2">
-              <p className="eyebrow px-2 pb-1 pt-1">Backdrop</p>
-              <ul>
-                {backdrops.map((b) => (
-                  <li key={b.id}>
-                    <Button
-                      variant="ghost"
-                      className="h-auto w-full justify-between gap-3 whitespace-normal py-2.5 text-left"
-                      onClick={() => {
-                        bd.choose(b.id);
-                        setBdOpen(false);
-                      }}
-                    >
-                      <span>
-                        <span className="block text-sm">{b.label}</span>
-                        <span className="block text-xs text-muted-foreground">{b.hint}</span>
-                      </span>
-                      {bd.backdrop.id === b.id && <Check className="size-4 shrink-0" />}
-                    </Button>
-                  </li>
-                ))}
-              </ul>
-            </PopoverContent>
-          </Popover>
           <Button
             onClick={() => {
               setIntakeError("");

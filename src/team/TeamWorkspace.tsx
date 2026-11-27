@@ -1,3 +1,4 @@
+import { BackdropSettings } from "@/components/BackdropSettings";
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { api, getUser, setUser } from "./api";
@@ -109,6 +110,7 @@ export function TeamWorkspace({
         </div>
       </header>
 
+      {page === "settings" && <BackdropSettings />}
       {ready && (
         <>
           {page === "triage" && (
