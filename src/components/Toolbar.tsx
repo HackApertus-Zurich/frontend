@@ -1,0 +1,229 @@
+import { Link, useNavigate } from "@tanstack/react-router";
+import { useState } from "react";
+import {
+  ArrowUpRight,
+  Check,
+  ChevronDown,
+  LayoutDashboard,
+  Layers,
+  BookOpen,
+  List,
+  Palette,
+  Plus,
+  Search,
+} from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+} from "@/components/ui/dialog";
+import { useNotebook } from "@/lib/use-notebook";
+import { useBackdrop } from "@/lib/use-backdrop";
+import { backdrops } from "@/lib/backdrops";
+import { apertusLive } from "@/lib/apertus";
+
+import { isJudgmentUrl } from "@/data/historical";
+
+const tabs = [
+  { to: "/", name: "Dashboard", icon: LayoutDashboard },
+  { to: "/go", name: "Go", icon: Layers },
+  { to: "/study", name: "Study", icon: BookOpen },
+  { to: "/list", name: "List", icon: List },
+] as const;
+export function Toolbar() {
+  const nb = useNotebook();
+  const bd = useBackdrop();
+  const navigate = useNavigate();
+  const [q, setQ] = useState("");
+  const [open, setOpen] = useState(false);
+  const [bdOpen, setBdOpen] = useState(false);
+  const [addOpen, setAddOpen] = useState(false);
+  const [url, setUrl] = useState("");
+  const [intakeError, setIntakeError] = useState("");
+  const list = nb.cases.filter((c) => (c.id + c.title).toLowerCase().includes(q.toLowerCase()));
+  return (
+    <header className="app-header">
+      <Link to="/" className="flex min-w-0 items-center gap-2.5">
+        <span className="brand-mark">s.</span>
+        <span className="min-w-0 text-sm font-medium">
+          Suva<span className="block text-[10px] text-muted-foreground">Case Law Notebook</span>
+        </span>
+      </Link>
+      <nav aria-label="Main navigation" className="main-nav">
+        {tabs.map((tab) => (
+          <Button key={tab.to} asChild variant="ghost" className="nav-item">
+            <Link
+              to={tab.to}
+              activeOptions={{ exact: true, includeSearch: false }}
+              activeProps={{ className: "nav-active" }}
+            >
+              <tab.icon />
+              <span>{tab.name}</span>
+            </Link>
+          </Button>
+        ))}
+      </nav>
+      <div className="flex shrink-0 items-center justify-end gap-2">
+        <Popover open={bdOpen} onOpenChange={setBdOpen}>
+          <PopoverTrigger asChild>
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label="Choose backdrop"
+              title="Choose backdrop"
+            >
+              <Palette />
+            </Button>
+          </PopoverTrigger>
+          <PopoverContent className="glass-dialog w-[min(20rem,90vw)] rounded-2xl p-2">
+            <p className="eyebrow px-2 pb-1 pt-1">Backdrop</p>
+            <ul>
+              {backdrops.map((b) => (
+                <li key={b.id}>
+                  <Button
+                    variant="ghost"
+                    className="h-auto w-full justify-between gap-3 whitespace-normal py-2.5 text-left"
+                    onClick={() => {
+                      bd.choose(b.id);
+                      setBdOpen(false);
+                    }}
+                  >
+                    <span>
+                      <span className="block text-sm">{b.label}</span>
+                      <span className="block text-xs text-muted-foreground">{b.hint}</span>
+                    </span>
+                    {bd.backdrop.id === b.id && <Check className="size-4 shrink-0" />}
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          </PopoverContent>
+        </Popover>
+        <Popover open={open} onOpenChange={setOpen}>
+          <PopoverTrigger asChild>
+            <Button variant="ghost" size="icon" aria-label="Switch case" title="Switch case">
+              <ChevronDown />
+            </Button>
+          </PopoverTrigger>
+          <PopoverContent className="glass-dialog w-[min(28rem,90vw)] rounded-2xl p-3">
+            <div className="flex items-center gap-2 border-b pb-2">
+              <Search className="size-4" />
+              <input
+                aria-label="Search cases"
+                value={q}
+                onChange={(e) => setQ(e.target.value)}
+                placeholder="Search cases"
+                className="min-w-0 flex-1 bg-transparent outline-hidden"
+              />
+            </div>
+            <ul className="max-h-80 overflow-auto pt-2">
+              {list.map((c) => (
+                <li key={c.id}>
+                  <Button
+                    variant="ghost"
+                    className="h-auto w-full justify-start whitespace-normal py-3 text-left"
+                    onClick={() => {
+                      nb.select(c.id);
+                      setOpen(false);
+                      void navigate({ to: "/study" });
+                    }}
+                  >
+                    <span>
+                      <span className="block font-mono text-xs text-muted-foreground">{c.id}</span>
+                      {c.title}
+                    </span>
+                  </Button>
+                </li>
+              ))}
+              {!list.length && <li className="py-4 text-sm">No matching cases</li>}
+            </ul>
+          </PopoverContent>
+        </Popover>
+        <Button
+          onClick={() => {
+            setIntakeError("");
+            setAddOpen(true);
+          }}
+          size="icon"
+          className="round-command"
+          aria-label="Add judgment"
+          title="Add judgment"
+        >
+          <Plus />
+        </Button>
+      </div>
+      <Dialog open={addOpen} onOpenChange={setAddOpen}>
+        <DialogContent className="glass-dialog rounded-2xl p-6">
+          <DialogHeader>
+            <DialogTitle>Add judgment</DialogTitle>
+            <DialogDescription>
+              Paste the URL of a Federal Supreme Court judgment.
+            </DialogDescription>
+            <Button asChild variant="outline" onClick={() => setAddOpen(false)}>
+              <Link to="/intake">
+                Import and score with the team backend <ArrowUpRight />
+              </Link>
+            </Button>
+          </DialogHeader>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              const candidate = url.trim();
+              if (!isJudgmentUrl(candidate)) {
+                setIntakeError("Enter an HTTP or HTTPS judgment URL from bger.ch.");
+                return;
+              }
+              const normalized = new URL(candidate).href;
+              if (
+                nb.cases.some(
+                  (c) => c.url && URL.canParse(c.url) && new URL(c.url).href === normalized,
+                )
+              ) {
+                setIntakeError("This judgment is already in the library or intake queue.");
+                return;
+              }
+              nb.addCase({
+                id: `NEW-${nb.cases.length + 1}`,
+                title: normalized,
+                url: normalized,
+                status: "awaiting",
+                summaries: { de: [""], fr: [""] },
+                sources: { de: [[]], fr: [[]] },
+              });
+              setUrl("");
+              setAddOpen(false);
+              void navigate({ to: "/list" });
+            }}
+            className="flex gap-2"
+          >
+            <input
+              type="url"
+              required
+              value={url}
+              onChange={(e) => setUrl(e.target.value)}
+              placeholder="https://www.bger.ch/…"
+              aria-label="Judgment URL"
+              className="soft-control min-w-0 flex-1 rounded-full px-4 py-2"
+            />
+            <Button type="submit" className="round-command" size="icon" aria-label="Add">
+              <ArrowUpRight />
+            </Button>
+          </form>
+          {intakeError && (
+            <p role="alert" className="text-sm">
+              {intakeError}
+            </p>
+          )}
+          <p className="text-xs text-muted-foreground">
+            New judgments are awaiting processing. {apertusLive ? "Apertus live" : "Demo mode"} ·
+            Saved on this device.
+          </p>
+        </DialogContent>
+      </Dialog>
+    </header>
+  );
+}

@@ -1,0 +1,122 @@
+import { useEffect, useState } from "react";
+import { Link, useNavigate } from "@tanstack/react-router";
+import { api, getUser, setUser } from "./api";
+import AddRuling from "./views/AddRuling";
+import Detail from "./views/Detail";
+import Evaluation from "./views/Evaluation";
+import Settings from "./views/Settings";
+import Triage from "./views/Triage";
+import "./styles.css";
+
+type TeamStatus = {
+  model: string;
+  mock: boolean;
+  rulings: number;
+  summaries: number;
+  jobs: Record<string, { running: boolean; log: string[] }>;
+};
+type TeamPage = "triage" | "detail" | "intake" | "settings" | "evaluation";
+
+export function TeamWorkspace({ page, caseId = "" }: { page: TeamPage; caseId?: string }) {
+  const navigate = useNavigate();
+  const [status, setStatus] = useState<TeamStatus | null>(null);
+  const [connection, setConnection] = useState<"connecting" | "ready" | "unavailable">(
+    "connecting",
+  );
+  const [message, notify] = useState("");
+  const [user, setName] = useState("");
+  const [ready, setReady] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    setName(getUser());
+    setReady(true);
+    const load = async () => {
+      try {
+        const next = await api.get("/api/status");
+        if (active) {
+          setStatus(next);
+          setConnection("ready");
+        }
+      } catch {
+        if (active) setConnection("unavailable");
+      }
+    };
+    void load();
+    const timer = window.setInterval(load, 5000);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!message) return;
+    const timer = window.setTimeout(() => notify(""), 7000);
+    return () => window.clearTimeout(timer);
+  }, [message]);
+
+  const openCase = (id: string) => void navigate({ to: "/study", search: { caseId: id } });
+
+  return (
+    <main className="team-workspace">
+      <header className="team-toolbar input-glass">
+        <nav aria-label="Team workspace" className="row">
+          {page === "triage" ? (
+            <Link className="btn" to="/list" search={{ source: "local" }}>
+              Historical library
+            </Link>
+          ) : (
+            <Link className="btn" to="/list" search={{ source: "team" }}>
+              Team triage
+            </Link>
+          )}
+          <Link className="btn" to="/intake" activeProps={{ className: "active" }}>
+            Add judgment
+          </Link>
+          <Link className="btn" to="/evaluation" activeProps={{ className: "active" }}>
+            Evaluation
+          </Link>
+          <Link className="btn" to="/settings" activeProps={{ className: "active" }}>
+            Relevance &amp; style
+          </Link>
+        </nav>
+        <div className="row team-session">
+          <p className="faint" role="status">
+            {connection === "unavailable"
+              ? "Team backend unavailable"
+              : status
+                ? `${status.mock ? "Offline model" : status.model} · ${status.rulings.toLocaleString("en-GB")} judgments · ${status.summaries} summaries`
+                : "Connecting to the team backend…"}
+          </p>
+          <label className="who" title="Used in the history of reviews and edits">
+            Reviewer
+            <input
+              value={user}
+              autoComplete="name"
+              onChange={(event) => {
+                setName(event.target.value);
+                setUser(event.target.value);
+              }}
+            />
+          </label>
+        </div>
+      </header>
+
+      {ready && (
+        <>
+          {page === "triage" && <Triage status={status} notify={notify} onOpen={openCase} />}
+          {page === "detail" && <Detail key={caseId} caseId={caseId} notify={notify} />}
+          {page === "intake" && <AddRuling notify={notify} onOpen={openCase} />}
+          {page === "settings" && <Settings notify={notify} />}
+          {page === "evaluation" && <Evaluation status={status} notify={notify} />}
+        </>
+      )}
+      {message && (
+        <p className="toast" role="status" onClick={() => notify("")}>
+          {message}
+        </p>
+      )}
+    </main>
+  );
+}
