@@ -26,6 +26,9 @@ import { useBackdrop } from "@/lib/use-backdrop";
 import { backdrops } from "@/lib/backdrops";
 import { apertusLive } from "@/lib/apertus";
 
+import AddRuling from "@/team/views/AddRuling";
+import "@/team/styles.css";
+
 import { isJudgmentUrl } from "@/data/historical";
 
 const tabs = [
@@ -43,6 +46,7 @@ export function Toolbar() {
   const [bdOpen, setBdOpen] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
   const [url, setUrl] = useState("");
+  const [teamIntakeMessage, setTeamIntakeMessage] = useState("");
   const [intakeError, setIntakeError] = useState("");
   const list = nb.cases.filter((c) => (c.id + c.title).toLowerCase().includes(q.toLowerCase()));
   return (
@@ -146,6 +150,7 @@ export function Toolbar() {
         <Button
           onClick={() => {
             setIntakeError("");
+            setTeamIntakeMessage("");
             setAddOpen(true);
           }}
           size="icon"
@@ -157,71 +162,85 @@ export function Toolbar() {
         </Button>
       </div>
       <Dialog open={addOpen} onOpenChange={setAddOpen}>
-        <DialogContent className="glass-dialog rounded-2xl p-6">
+        <DialogContent className="glass-dialog max-h-[85dvh] overflow-y-auto rounded-2xl p-6 sm:max-w-xl">
           <DialogHeader>
             <DialogTitle>Add judgment</DialogTitle>
             <DialogDescription>
-              Paste the URL of a Federal Supreme Court judgment.
+              Import and score a Federal Supreme Court judgment. You can also request a German and
+              French summary.
             </DialogDescription>
-            <Button asChild variant="outline" onClick={() => setAddOpen(false)}>
-              <Link to="/intake">
-                Import and score with the team backend <ArrowUpRight />
-              </Link>
-            </Button>
           </DialogHeader>
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              const candidate = url.trim();
-              if (!isJudgmentUrl(candidate)) {
-                setIntakeError("Enter an HTTP or HTTPS judgment URL from bger.ch.");
-                return;
-              }
-              const normalized = new URL(candidate).href;
-              if (
-                nb.cases.some(
-                  (c) => c.url && URL.canParse(c.url) && new URL(c.url).href === normalized,
-                )
-              ) {
-                setIntakeError("This judgment is already in the library or intake queue.");
-                return;
-              }
-              nb.addCase({
-                id: `NEW-${nb.cases.length + 1}`,
-                title: normalized,
-                url: normalized,
-                status: "awaiting",
-                summaries: { de: [""], fr: [""] },
-                sources: { de: [[]], fr: [[]] },
-              });
-              setUrl("");
-              setAddOpen(false);
-              void navigate({ to: "/list" });
-            }}
-            className="flex gap-2"
-          >
-            <input
-              type="url"
-              required
-              value={url}
-              onChange={(e) => setUrl(e.target.value)}
-              placeholder="https://www.bger.ch/…"
-              aria-label="Judgment URL"
-              className="soft-control min-w-0 flex-1 rounded-full px-4 py-2"
+          <div className="team-workspace team-intake-popup">
+            <AddRuling
+              embedded
+              notify={setTeamIntakeMessage}
+              onOpen={(caseId: string) => {
+                setAddOpen(false);
+                void navigate({ to: "/study", search: { caseId } });
+              }}
             />
-            <Button type="submit" className="round-command" size="icon" aria-label="Add">
-              <ArrowUpRight />
-            </Button>
-          </form>
-          {intakeError && (
-            <p role="alert" className="text-sm">
-              {intakeError}
+            {teamIntakeMessage && (
+              <p className="mt-2 text-sm" role="status">
+                {teamIntakeMessage}
+              </p>
+            )}
+          </div>
+          <details className="border-t pt-3">
+            <summary className="cursor-pointer text-sm">Save a link to this device</summary>
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                const candidate = url.trim();
+                if (!isJudgmentUrl(candidate)) {
+                  setIntakeError("Enter an HTTP or HTTPS judgment URL from bger.ch.");
+                  return;
+                }
+                const normalized = new URL(candidate).href;
+                if (
+                  nb.cases.some(
+                    (c) => c.url && URL.canParse(c.url) && new URL(c.url).href === normalized,
+                  )
+                ) {
+                  setIntakeError("This judgment is already in the library or intake queue.");
+                  return;
+                }
+                nb.addCase({
+                  id: `NEW-${nb.cases.length + 1}`,
+                  title: normalized,
+                  url: normalized,
+                  status: "awaiting",
+                  summaries: { de: [""], fr: [""] },
+                  sources: { de: [[]], fr: [[]] },
+                });
+                setUrl("");
+                setAddOpen(false);
+                void navigate({ to: "/list" });
+              }}
+              className="mt-3 flex gap-2"
+            >
+              <input
+                type="url"
+                required
+                value={url}
+                onChange={(e) => setUrl(e.target.value)}
+                placeholder="https://www.bger.ch/…"
+                aria-label="Judgment URL"
+                className="soft-control min-w-0 flex-1 rounded-full px-4 py-2"
+              />
+              <Button type="submit" className="round-command" size="icon" aria-label="Add">
+                <ArrowUpRight />
+              </Button>
+            </form>
+            {intakeError && (
+              <p role="alert" className="text-sm">
+                {intakeError}
+              </p>
+            )}
+            <p className="text-xs text-muted-foreground">
+              New judgments are awaiting processing. {apertusLive ? "Apertus live" : "Demo mode"} ·
+              Saved on this device.
             </p>
-          )}
-          <p className="text-xs text-muted-foreground">
-            New judgments are awaiting processing. {apertusLive ? "Apertus live" : "Demo mode"} ·
-            Saved on this device.
-          </p>
+          </details>
         </DialogContent>
       </Dialog>
     </header>

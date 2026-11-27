@@ -71,9 +71,6 @@ export function TeamWorkspace({ page, caseId = "" }: { page: TeamPage; caseId?: 
               Team triage
             </Link>
           )}
-          <Link className="btn" to="/intake" activeProps={{ className: "active" }}>
-            Add judgment
-          </Link>
           <Link className="btn" to="/evaluation" activeProps={{ className: "active" }}>
             Evaluation
           </Link>

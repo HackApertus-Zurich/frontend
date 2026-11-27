@@ -21,6 +21,11 @@
   line-height: 1.55;
 }
 
+.team-workspace.team-intake-popup {
+  width: 100%;
+  margin: 0;
+}
+
 .library-switch.list-page {
   padding-block: 0;
   margin-bottom: 1.25rem;

@@ -2,7 +2,7 @@ import React, { useState } from "react";
 import { api } from "../api.js";
 import { isJudgmentUrl } from "@/data/historical";
 
-export default function AddRuling({ notify, onOpen }) {
+export default function AddRuling({ notify, onOpen, embedded = false }) {
   const [mode, setMode] = useState("number");
   const [caseId, setCaseId] = useState("");
   const [date, setDate] = useState("");
@@ -51,11 +51,8 @@ export default function AddRuling({ notify, onOpen }) {
   };
 
   return (
-    <div className="card stack" style={{ maxWidth: 820 }}>
-      <h2>Summarise another ruling</h2>
-      <div className="muted">
-        Every ruling goes through the same scoring and gets a German and a French summary.
-      </div>
+    <div className={embedded ? "stack" : "card stack max-w-[820px]"}>
+      {!embedded && <h2>Add judgment</h2>}
       <div className="tabs">
         {[
           ["number", "Ruling number"],
