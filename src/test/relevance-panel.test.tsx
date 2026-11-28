@@ -1,6 +1,12 @@
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { RelevancePanel } from "@/components/RelevancePanel";
+
+// render in the language a test asks for (the app default is German)
+const ui = vi.hoisted(() => ({ language: "en" as "en" | "de" | "fr" }));
+vi.mock("@/lib/ui-language", () => ({
+  useUiLanguage: () => ({ language: ui.language, setLanguage: () => {}, t: (m: string) => m }),
+}));
 import {
   foundKeywords,
   keyFacts,
@@ -55,6 +61,10 @@ const explain = {
 };
 
 describe("relevance explanation", () => {
+  beforeEach(() => {
+    ui.language = "en";
+  });
+
   it("shows each keyword idea once", () => {
     expect(foundKeywords(triage.features.top_keywords)).toEqual([
       "suva",
@@ -180,5 +190,34 @@ describe("relevance explanation", () => {
     const html = renderToStaticMarkup(<RelevancePanel triage={triage} explain={explain} />);
     expect(html).toContain("Not only Suva cases.");
     expect(html).toContain("More than half of the rulings Suva selected");
+  });
+
+  it("follows the interface language (German)", () => {
+    ui.language = "de";
+    const html = renderToStaticMarkup(<RelevancePanel triage={triage} explain={explain} />);
+    expect(html).toContain("Relevanz für die Suva");
+    expect(html).toContain("Hoch relevant");
+    expect(html).toContain("Zentrale Rechtsfragen");
+    expect(html).toContain("Suva ist Partei");
+    expect(html).toContain("Wie das System entschieden hat");
+    expect(html).toContain("Wie wird das berechnet?");
+    expect(html).toContain("Nicht nur Suva-Fälle.");
+    expect(html).toContain("(85 + 95 + 75) / 3 = <b>85</b>");
+    expect(html).not.toContain("How is this calculated?");
+  });
+
+  it("follows the interface language (French) and shows the French reason", () => {
+    ui.language = "fr";
+    const html = renderToStaticMarkup(
+      <RelevancePanel
+        triage={{ ...triage, features: { ...triage.features, reason_fr: "Raison en français." } }}
+        explain={explain}
+      />,
+    );
+    expect(html).toContain("Pertinence pour la Suva");
+    expect(html).toContain("Très pertinent");
+    expect(html).toContain("La Suva est partie");
+    expect(html).toContain("Comment est-ce calculé ?");
+    expect(html).toContain("Raison en français.");
   });
 });
