@@ -1,3 +1,4 @@
+import { Ui } from "@/lib/ui-language";
 import { HighlightControls, HighlightResults } from "@/components/StudyHighlight";
 import { useJudgmentActivity } from "@/lib/use-judgment-activity";
 import { useStudyHighlight } from "@/lib/use-study-highlight";
@@ -354,7 +355,7 @@ function StudyCase({
                           setMessage("Proposal discarded.");
                         }}
                       >
-                        Discard
+                        <Ui>{"Discard"}</Ui>
                       </Button>
                     </div>
                   )}

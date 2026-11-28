@@ -1,3 +1,4 @@
+import { Ui } from "@/lib/ui-language";
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useRef } from "react";
@@ -75,7 +76,9 @@ function Go() {
   };
   return (
     <main className="dataset-workspace">
-      <h1 className="sr-only">On the go</h1>
+      <h1 className="sr-only">
+        <Ui>{"On the go"}</Ui>
+      </h1>
       <div className="dataset-toolbar">
         <Segmented
           label="Judgment data set"
@@ -119,7 +122,7 @@ function Go() {
             {cases.length - pending.length} / {cases.length} reviewed
           </span>
           <Button variant="outline" onClick={() => nb.undoReview?.()} disabled={!nb.undoReview}>
-            <RotateCcw /> Undo review
+            <RotateCcw /> <Ui>{"Undo review"}</Ui>
           </Button>
         </div>
         {webUnavailable ? (
@@ -129,7 +132,7 @@ function Go() {
             </p>
             {rulings.isError && (
               <Button className="mt-4" variant="outline" onClick={() => void rulings.refetch()}>
-                Retry
+                <Ui>{"Retry"}</Ui>
               </Button>
             )}
           </div>
@@ -147,7 +150,9 @@ function Go() {
                   <h2 className="mt-3 break-words text-xl font-medium leading-snug">{c.title}</h2>
                   <dl className="mt-4 space-y-3 border-t border-border pt-4 text-sm">
                     <div>
-                      <dt className="text-xs text-muted-foreground">Decided</dt>
+                      <dt className="text-xs text-muted-foreground">
+                        <Ui>{"Decided"}</Ui>
+                      </dt>
                       <dd className="mt-0.5 font-medium">
                         {decisionDate ? (
                           <time dateTime={c.decisionDate}>{dateFormat.format(decisionDate)}</time>
@@ -157,7 +162,9 @@ function Go() {
                       </dd>
                     </div>
                     <div>
-                      <dt className="text-xs text-muted-foreground">Published</dt>
+                      <dt className="text-xs text-muted-foreground">
+                        <Ui>{"Published"}</Ui>
+                      </dt>
                       <dd className="mt-0.5 font-medium">
                         {publicationDate ? (
                           <time dateTime={c.publicationDate}>
@@ -170,7 +177,9 @@ function Go() {
                     </div>
                     {c.sourceLanguage && (
                       <div>
-                        <dt className="text-xs text-muted-foreground">Original language</dt>
+                        <dt className="text-xs text-muted-foreground">
+                          <Ui>{"Original language"}</Ui>
+                        </dt>
                         <dd className="uppercase">{c.sourceLanguage}</dd>
                       </div>
                     )}
@@ -217,7 +226,7 @@ function Go() {
                     if (dataset === "reference") nb.select(c.id);
                   }}
                 >
-                  Open in Summary <ArrowUpRight />
+                  <Ui>{"Open in Summary"}</Ui> <ArrowUpRight />
                 </Link>
               </Button>
               <Button
@@ -234,7 +243,9 @@ function Go() {
         ) : (
           <div className="my-auto py-12">
             <Check className="mb-6 size-8 text-accent" />
-            <h2 className="text-3xl">You're all caught up.</h2>
+            <h2 className="text-3xl">
+              <Ui>{"You're all caught up."}</Ui>
+            </h2>
             <p className="mt-3 text-sm text-muted-foreground">{saved.length} saved to study.</p>
             <div className="mt-7 flex flex-wrap gap-3">
               <Button asChild variant="outline">
@@ -247,7 +258,7 @@ function Go() {
                     if (dataset === "reference" && saved[0]) nb.select(saved[0].id);
                   }}
                 >
-                  Open in Summary <ArrowRight />
+                  <Ui>{"Open in Summary"}</Ui> <ArrowRight />
                 </Link>
               </Button>
             </div>
@@ -256,10 +267,10 @@ function Go() {
         <div className="mt-7 flex justify-between text-[10px] text-muted-foreground">
           <span>
             <ArrowLeft className="mr-1 inline size-3" />
-            Mark as read
+            <Ui>{"Mark as read"}</Ui>
           </span>
           <span>
-            Save to study
+            <Ui>{"Save to study"}</Ui>
             <ArrowRight className="ml-1 inline size-3" />
           </span>
         </div>

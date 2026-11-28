@@ -1,3 +1,4 @@
+import { Ui } from "@/lib/ui-language";
 import { useState } from "react";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
@@ -121,35 +122,51 @@ function Dashboard() {
 
   return (
     <main className="dashboard-overview">
-      <h1 className="sr-only">Dashboard</h1>
+      <h1 className="sr-only">
+        <Ui>{"Dashboard"}</Ui>
+      </h1>
       <nav aria-label="Judgment status" className="dashboard-status">
         <Link to="/list" search={{ source: "team" }}>
           <strong>{activity.data?.new_count ?? daily.data?.new_count ?? "—"}</strong>
-          <span>New judgments</span>
+          <span>
+            <Ui>{"New judgments"}</Ui>
+          </span>
           {activity.data ? (
-            <small>Last {activity.data.new_days} days</small>
+            <small>
+              Last {activity.data.new_days} <Ui>{"days"}</Ui>
+            </small>
           ) : (
             daily.data && (
-              <small>Daily imports · last {daily.data.settings.new_for_days} days</small>
+              <small>
+                Daily imports · last {daily.data.settings.new_for_days} <Ui>{"days"}</Ui>
+              </small>
             )
           )}
         </Link>
         <Link to="/go" search={{ dataset: "web" }}>
           <strong>{pending ?? "—"}</strong>
-          <span>Ready in On the go</span>
-          <small>Web dataset</small>
+          <span>
+            <Ui>{"Ready in On the go"}</Ui>
+          </span>
+          <small>
+            <Ui>{"Web dataset"}</Ui>
+          </small>
         </Link>
         <Link to="/list" search={{ source: "team", attention: true }}>
           <strong>{activity.data?.attention_ids.length ?? "—"}</strong>
-          <span>Needs human attention</span>
-          <small>Relevant drafts or disputed cases</small>
+          <span>
+            <Ui>{"Needs human attention"}</Ui>
+          </span>
+          <small>
+            <Ui>{"Relevant drafts or disputed cases"}</Ui>
+          </small>
         </Link>
       </nav>
 
       <div className="dashboard-panels">
         <section className="output-paper dashboard-panel" aria-labelledby="arrivals-heading">
           <h2 id="arrivals-heading" className="text-xl font-semibold">
-            Judgment calendar
+            <Ui>{"Judgment calendar"}</Ui>
           </h2>
           <ArrivalCalendar
             today={activity.data?.today ?? zurichDay.format(new Date())}
@@ -162,7 +179,7 @@ function Dashboard() {
         </section>
         <section className="output-paper dashboard-panel" aria-labelledby="latest-heading">
           <h2 id="latest-heading" className="text-xl font-semibold">
-            Recently opened judgments
+            <Ui>{"Recently opened judgments"}</Ui>
           </h2>
           {latest?.length ? (
             <ol className="mt-2 divide-y divide-border">
@@ -193,15 +210,21 @@ function Dashboard() {
               })}
             </ol>
           ) : latest ? (
-            <p className="mt-3 text-sm text-muted-foreground">No opened judgments recorded yet.</p>
+            <p className="mt-3 text-sm text-muted-foreground">
+              <Ui>{"No opened judgments recorded yet."}</Ui>
+            </p>
           ) : (
             <ActivityStatus loading={rulings.isPending} onRetry={() => void rulings.refetch()} />
           )}
         </section>
         <Link to="/go" search={{ dataset: "web" }} className="dark-discovery dashboard-discovery">
           <div>
-            <h2 className="text-3xl font-medium tracking-tight">Find your next case</h2>
-            <p className="mt-2 text-sm text-inverse-muted">Swipe through ranked judgments</p>
+            <h2 className="text-3xl font-medium tracking-tight">
+              <Ui>{"Find your next case"}</Ui>
+            </h2>
+            <p className="mt-2 text-sm text-inverse-muted">
+              <Ui>{"Swipe through ranked judgments"}</Ui>
+            </p>
           </div>
           <ArrowUpRight className="size-6 shrink-0" aria-hidden="true" />
         </Link>
@@ -224,10 +247,10 @@ function Dashboard() {
 function ActivityStatus({ loading, onRetry }: { loading: boolean; onRetry: () => void }) {
   return (
     <div className="mt-4 flex items-center gap-3 text-sm text-muted-foreground" role="status">
-      {loading ? "Loading platform activity…" : "Platform activity unavailable."}
+      <Ui>{loading ? "Loading platform activity…" : "Platform activity unavailable."}</Ui>
       {!loading && (
         <Button size="sm" variant="outline" onClick={onRetry}>
-          Retry
+          <Ui>{"Retry"}</Ui>
         </Button>
       )}
     </div>
@@ -360,7 +383,9 @@ function ArrivalCalendar({
             : "Select a day for its count"}
         </p>
         <div className="flex items-center gap-1.5" aria-label="Darker means more judgments">
-          <span>Fewer</span>
+          <span>
+            <Ui>{"Fewer"}</Ui>
+          </span>
           {[0, 1, 2, 3, 4, 5].map((shade) => (
             <span
               key={shade}
@@ -369,7 +394,9 @@ function ArrivalCalendar({
               aria-hidden="true"
             />
           ))}
-          <span>More</span>
+          <span>
+            <Ui>{"More"}</Ui>
+          </span>
         </div>
       </div>
     </div>
@@ -402,7 +429,7 @@ function activityEntries(server: PlatformEvent[], local: NotebookActivity[]) {
     ...local.map((event, index) => ({
       key: `local-${event.at}-${index}`,
       when: new Date(event.at),
-      label: eventLabels[event.kind],
+      label: eventLabels[event.kind] ?? event.kind.replaceAll("_", " "),
       caseId: event.caseId,
       context: "On this device",
     })),
@@ -417,7 +444,9 @@ function ActivityRows({ entries }: { entries: ReturnType<typeof activityEntries>
           key={event.key}
           className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5 py-2 text-xs"
         >
-          <span className="font-medium first-letter:uppercase">{event.label}</span>
+          <span className="font-medium first-letter:uppercase">
+            <Ui>{event.label}</Ui>
+          </span>
           <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground">
             <time dateTime={event.when.toISOString()}>{timeFormat.format(event.when)}</time>
             {event.caseId && <span className="font-mono">{event.caseId}</span>}
@@ -442,7 +471,11 @@ function RecentActivity({
   return entries.length ? (
     <ActivityRows entries={entries.slice(0, 4)} />
   ) : (
-    loaded && <p className="mt-3 text-sm text-muted-foreground">No recorded events.</p>
+    loaded && (
+      <p className="mt-3 text-sm text-muted-foreground">
+        <Ui>{"No recorded events."}</Ui>
+      </p>
+    )
   );
 }
 
@@ -514,26 +547,34 @@ function ActivityDialog({ local }: { local: NotebookActivity[] }) {
             type="button"
             className="flex w-full cursor-pointer items-center justify-between gap-2 text-left hover:underline"
           >
-            Recent activity <ArrowUpRight className="size-4" aria-hidden="true" />
+            <Ui>{"Recent activity"}</Ui> <ArrowUpRight className="size-4" aria-hidden="true" />
           </button>
         </DialogTrigger>
       </h2>
       <DialogContent className="flex max-h-[85dvh] w-[calc(100%-2rem)] max-w-2xl flex-col rounded-2xl">
-        <DialogTitle>Activity log</DialogTitle>
-        <DialogDescription>Platform events and personal activity on this device.</DialogDescription>
+        <DialogTitle>
+          <Ui>{"Activity log"}</Ui>
+        </DialogTitle>
+        <DialogDescription>
+          <Ui>{"Platform events and personal activity on this device."}</Ui>
+        </DialogDescription>
         <div className="flex min-h-0 flex-col overflow-y-auto">
           {log.isPending && (
             <p role="status" className="text-sm">
-              Loading activity…
+              <Ui>{"Loading activity…"}</Ui>
             </p>
           )}
           {log.isError && (
             <p role="alert" className="text-sm">
-              Some platform activity could not be loaded.
+              <Ui>{"Some platform activity could not be loaded."}</Ui>
             </p>
           )}
           {entries.length > 0 && <ActivityRows entries={entries} />}
-          {log.isSuccess && entries.length === 0 && <p className="text-sm">No recorded events.</p>}
+          {log.isSuccess && entries.length === 0 && (
+            <p className="text-sm">
+              <Ui>{"No recorded events."}</Ui>
+            </p>
+          )}
           {log.hasNextPage && (
             <Button
               size="sm"
@@ -552,14 +593,14 @@ function ActivityDialog({ local }: { local: NotebookActivity[] }) {
               className="mt-2 self-start"
               onClick={() => void log.refetch()}
             >
-              Retry
+              <Ui>{"Retry"}</Ui>
             </Button>
           )}
         </div>
         <div className="flex flex-wrap items-center justify-end gap-2">
           {exportError && (
             <p role="alert" className="text-sm">
-              Could not export the complete log.
+              <Ui>{"Could not export the complete log."}</Ui>
             </p>
           )}
           <Button size="sm" disabled={exporting} onClick={() => void exportCsv()}>

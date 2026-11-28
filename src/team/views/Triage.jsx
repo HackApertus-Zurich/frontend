@@ -1,3 +1,4 @@
+import { Ui, useUiLanguage } from "@/lib/ui-language";
 import { useQuery } from "@tanstack/react-query";
 import React, { memo, useEffect, useId, useMemo, useRef, useState } from "react";
 import {
@@ -160,14 +161,18 @@ const Row = memo(function Row({ r, onOpen, historical = false, toStudy = false }
             </a>
             {r.is_new && (
               <span className="new-ruling" title="Arrived with a recent daily update">
-                New
+                <Ui>{"New"}</Ui>
               </span>
             )}
           </div>
         </td>
         <td className="c-title">
           <div className="ruling-title">{r.subject || r.legal_field || "—"}</div>
-          {r.suva_party && <span className="tag">Suva is party</span>}
+          {r.suva_party && (
+            <span className="tag">
+              <Ui>{"Suva is party"}</Ui>
+            </span>
+          )}
         </td>
         <td className="c-dec">{fmtDate(r.decision_date)}</td>
         <td className="c-pub">{fmtDate(r.publication_date)}</td>
@@ -180,10 +185,12 @@ const Row = memo(function Row({ r, onOpen, historical = false, toStudy = false }
               className={`ruling-tier tier-${r.tier}`}
               title={r.override ? "Relevance manually changed" : undefined}
             >
-              {TIER_LABELS[r.tier]}
+              {<Ui>{TIER_LABELS[r.tier]}</Ui>}
             </span>
           ) : (
-            <span className="faint">Not scored</span>
+            <span className="faint">
+              <Ui>{"Not scored"}</Ui>
+            </span>
           )}
         </td>
         <td className="c-reason">
@@ -203,7 +210,10 @@ const Row = memo(function Row({ r, onOpen, historical = false, toStudy = false }
                 .filter(([, value]) => Number.isFinite(value))
                 .map(([label, value]) => (
                   <span key={label} className="ruling-signal">
-                    <span>{label}</span> <strong>{Math.round(value)}</strong>
+                    <span>
+                      <Ui>{label}</Ui>
+                    </span>{" "}
+                    <strong>{Math.round(value)}</strong>
                   </span>
                 ))}
               {!Object.values(r.scoring_signals ?? {}).some(Number.isFinite) && (
@@ -241,11 +251,15 @@ const Row = memo(function Row({ r, onOpen, historical = false, toStudy = false }
           <td colSpan={COLS.length}>
             <div className="ruling-detail-layout">
               <div className="ruling-detail-section">
-                <h4>Relevance explanation</h4>
+                <h4>
+                  <Ui>{"Relevance explanation"}</Ui>
+                </h4>
                 <p className="reason">{r.reason || "No relevance explanation available."}</p>
                 {r.topics?.length > 0 && (
                   <div className="ruling-detail-topics">
-                    <h4>Topics</h4>
+                    <h4>
+                      <Ui>{"Topics"}</Ui>
+                    </h4>
                     <ul className="row">
                       {r.topics.map((topic) => (
                         <li key={topic} className="tag">
@@ -258,22 +272,30 @@ const Row = memo(function Row({ r, onOpen, historical = false, toStudy = false }
               </div>
               {!historical && (
                 <div className="ruling-detail-section ruling-detail-assessment">
-                  <h4>Assessment details</h4>
+                  <h4>
+                    <Ui>{"Assessment details"}</Ui>
+                  </h4>
                   <dl>
                     {r.legal_field && (
                       <div>
-                        <dt>Legal area</dt>
+                        <dt>
+                          <Ui>{"Legal area"}</Ui>
+                        </dt>
                         <dd>{r.legal_field}</dd>
                       </div>
                     )}
                     {r.confidence != null && (
                       <div>
-                        <dt>Score confidence</dt>
+                        <dt>
+                          <Ui>{"Score confidence"}</Ui>
+                        </dt>
                         <dd className="ruling-score">{r.confidence}%</dd>
                       </div>
                     )}
                     <div>
-                      <dt>Human review</dt>
+                      <dt>
+                        <Ui>{"Human review"}</Ui>
+                      </dt>
                       <dd>
                         <VerifiedBadge n={r.verified_by} disputed={r.disputed} />
                       </dd>
@@ -281,8 +303,10 @@ const Row = memo(function Row({ r, onOpen, historical = false, toStudy = false }
                   </dl>
                   {r.edge && r.tier !== "low" && (
                     <p className="ruling-edge-note">
-                      <strong>Edge case.</strong> The score is close to a cutoff or the model and
-                      rules disagree.
+                      <strong>
+                        <Ui>{"Edge case."}</Ui>
+                      </strong>{" "}
+                      The score is close to a cutoff or the model and rules disagree.
                     </p>
                   )}
                 </div>
@@ -442,6 +466,7 @@ export default function Triage({
   historicalStatus = "All",
   attention = false,
 }) {
+  const { t } = useUiLanguage();
   const notebook = useNotebook();
   const navigate = useNavigate();
   const notebookStatus = notebook.status;
@@ -688,7 +713,7 @@ export default function Triage({
       <div className="triage-metrics">
         {METRIC_GROUPS.map(([group, metrics]) => (
           <section key={group} className="triage-metric-group" aria-label={group}>
-            <h3>{group}</h3>
+            <h3>{t(group)}</h3>
             <div className="triage-metric-items">
               {metrics
                 .filter(([key]) => key !== "audit" || rowsByFilter.audit.length > 0)
@@ -709,7 +734,7 @@ export default function Triage({
                         rowsByFilter[key].length
                       )}
                     </div>
-                    <div className="l">{label}</div>
+                    <div className="l">{t(label)}</div>
                   </button>
                 ))}
             </div>
@@ -727,7 +752,7 @@ export default function Triage({
                 className={`btn triage-toolbar-button ${from || to ? "active" : ""}`}
               >
                 <CalendarDays size={16} aria-hidden="true" />
-                Dates
+                <Ui>{"Dates"}</Ui>
               </button>
             </PopoverTrigger>
             <PopoverContent
@@ -735,9 +760,11 @@ export default function Triage({
               className="grid gap-3 rounded-xl"
               aria-label="Decision dates"
             >
-              <h3 className="text-sm font-semibold">Decision dates</h3>
+              <h3 className="text-sm font-semibold">
+                <Ui>{"Decision dates"}</Ui>
+              </h3>
               <label className="grid gap-1 text-sm">
-                From
+                <Ui>{"From"}</Ui>
                 <input
                   className="soft-control rounded-lg px-3 py-2"
                   type="date"
@@ -790,7 +817,7 @@ export default function Triage({
                 type="button"
                 className={`btn triage-toolbar-button ${topicFilters.length ? "active" : ""}`}
               >
-                Filter topics <ChevronDown size={14} aria-hidden="true" />
+                <Ui>{"Filter topics"}</Ui> <ChevronDown size={14} aria-hidden="true" />
               </button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="start" className="max-h-72 w-72 overflow-y-auto rounded-xl">
@@ -806,7 +833,9 @@ export default function Triage({
                   </DropdownMenuCheckboxItem>
                 ))
               ) : (
-                <DropdownMenuLabel>No topics available</DropdownMenuLabel>
+                <DropdownMenuLabel>
+                  <Ui>{"No topics available"}</Ui>
+                </DropdownMenuLabel>
               )}
             </DropdownMenuContent>
           </DropdownMenu>
@@ -815,11 +844,13 @@ export default function Triage({
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <button type="button" className="btn triage-toolbar-button">
-                Actions <ChevronDown size={14} aria-hidden="true" />
+                <Ui>{"Actions"}</Ui> <ChevronDown size={14} aria-hidden="true" />
               </button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="start" className="w-64 rounded-xl">
-              <DropdownMenuLabel>Share results</DropdownMenuLabel>
+              <DropdownMenuLabel>
+                <Ui>{"Share results"}</Ui>
+              </DropdownMenuLabel>
               <DropdownMenuItem onSelect={() => void copyHits(false)}>
                 Copy highly relevant
               </DropdownMenuItem>
@@ -850,7 +881,7 @@ export default function Triage({
                         .join("\r\n"),
                     )}`}
                   >
-                    Export period
+                    <Ui>{"Export period"}</Ui>
                   </a>
                 </DropdownMenuItem>
               ) : (
@@ -861,22 +892,24 @@ export default function Triage({
                       target="_blank"
                       rel="noreferrer"
                     >
-                      Export period
+                      <Ui>{"Export period"}</Ui>
                     </a>
                   </DropdownMenuItem>
                   <DropdownMenuSeparator />
-                  <DropdownMenuLabel>Dataset</DropdownMenuLabel>
+                  <DropdownMenuLabel>
+                    <Ui>{"Dataset"}</Ui>
+                  </DropdownMenuLabel>
                   <DropdownMenuItem disabled={Boolean(running)} onSelect={() => void job("crawl")}>
-                    Fetch rulings
+                    <Ui>{"Fetch rulings"}</Ui>
                   </DropdownMenuItem>
                   <DropdownMenuItem disabled={Boolean(running)} onSelect={() => void job("triage")}>
-                    Re-score
+                    <Ui>{"Re-score"}</Ui>
                   </DropdownMenuItem>
                   <DropdownMenuItem
                     disabled={Boolean(running)}
                     onSelect={() => void job("summarise")}
                   >
-                    Summarise top 30
+                    <Ui>{"Summarise top 30"}</Ui>
                   </DropdownMenuItem>
                 </>
               )}
@@ -927,7 +960,7 @@ export default function Triage({
                 search={{ source: "team", caseId: caseId || undefined, q: query || undefined }}
                 aria-label="Clear human attention filter"
               >
-                Needs human attention <span aria-hidden="true">×</span>
+                <Ui>{"Needs human attention"}</Ui> <span aria-hidden="true">×</span>
               </Link>
             )}
             {historical && historicalStatus !== "All" && (
@@ -1007,24 +1040,26 @@ export default function Triage({
                 if (error) load();
               }}
             >
-              Retry
+              <Ui>{"Retry"}</Ui>
             </button>
           </div>
         ) : rows === null ? (
           <SkeletonTable />
         ) : view.length === 0 ? (
           <div className="empty">
-            {tier === "new"
-              ? "No new judgments match these filters."
-              : caseId ||
-                  query ||
-                  tier !== "all" ||
-                  textFilters.length > 0 ||
-                  topicFilters.length > 0 ||
-                  from ||
-                  to
-                ? "No matching judgments with the current filters."
-                : "No rulings in this period. Fetch rulings or add a ruling."}
+            {t(
+              tier === "new"
+                ? "No new judgments match these filters."
+                : caseId ||
+                    query ||
+                    tier !== "all" ||
+                    textFilters.length > 0 ||
+                    topicFilters.length > 0 ||
+                    from ||
+                    to
+                  ? "No matching judgments with the current filters."
+                  : "No rulings in this period. Fetch rulings or add a ruling.",
+            )}
           </div>
         ) : (
           <table className="table">
@@ -1037,7 +1072,7 @@ export default function Triage({
                     aria-sort={sort[0] === k ? (sort[1] > 0 ? "ascending" : "descending") : "none"}
                   >
                     {k === "users" || k === "reason" ? (
-                      l
+                      t(l)
                     ) : (
                       <button
                         type="button"
@@ -1045,7 +1080,7 @@ export default function Triage({
                           setSort([k, sort[0] === k ? -sort[1] : k === "score" ? -1 : 1])
                         }
                       >
-                        {l} {sort[0] === k ? (sort[1] > 0 ? "▲" : "▼") : ""}
+                        {t(l)} {sort[0] === k ? (sort[1] > 0 ? "▲" : "▼") : ""}
                       </button>
                     )}
                   </th>

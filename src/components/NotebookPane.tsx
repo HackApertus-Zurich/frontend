@@ -1,3 +1,4 @@
+import { Ui, useUiLanguage } from "@/lib/ui-language";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { BookOpen, Check, Sparkles, Undo2 } from "lucide-react";
 import type { CaseRecord, Lang } from "@/data/cases";
@@ -66,8 +67,9 @@ export function Segmented<T extends string>({
   onChange: (v: T) => void;
   label: string;
 }) {
+  const { t } = useUiLanguage();
   return (
-    <div role="group" aria-label={label} className="glass inline-flex rounded-full p-1 text-sm">
+    <div role="group" aria-label={t(label)} className="glass inline-flex rounded-full p-1 text-sm">
       {options.map((o) => {
         const button = (
           <Button
@@ -77,7 +79,7 @@ export function Segmented<T extends string>({
             onClick={() => onChange(o.v)}
             className={`h-auto rounded-full border border-transparent px-5 py-1.5 font-medium ${value === o.v ? "segment-active" : "hover:bg-secondary/50"}`}
           >
-            {o.l}
+            {t(o.l)}
           </Button>
         );
         return o.tooltip ? (
@@ -251,7 +253,7 @@ export function NotebookPane({
                       variant="glass"
                       onClick={() => onEvidence?.(textDraft.evidence?.[i] ?? [])}
                     >
-                      Show source passages
+                      <Ui>{"Show source passages"}</Ui>
                     </Button>
                   ) : null}
                   {pending && pending.lang === textLang && pending.index === i && (
@@ -261,7 +263,7 @@ export function NotebookPane({
                       aria-label="Apertus proposal"
                     >
                       <p className="text-[0.65rem] font-bold uppercase tracking-[0.16em] text-accent">
-                        Apertus suggestion
+                        <Ui>{"Apertus suggestion"}</Ui>
                       </p>
                       <p className="mt-2 font-sans leading-7">{pending.s.text}</p>
                       {pending.s.sources.length > 0 && (
@@ -295,14 +297,14 @@ export function NotebookPane({
                           }}
                           className="primary-control rounded-full px-4 py-2 font-semibold"
                         >
-                          Apply suggestion
+                          <Ui>{"Apply suggestion"}</Ui>
                         </Button>
                         <Button
                           variant="glass"
                           onClick={() => setPending(null)}
                           className="rounded-full px-4 py-2 hover:bg-secondary"
                         >
-                          Dismiss
+                          <Ui>{"Dismiss"}</Ui>
                         </Button>
                       </div>
                     </div>
@@ -320,7 +322,7 @@ export function NotebookPane({
           onClick={() => setShowRef((value) => !value)}
           aria-pressed={showRef}
         >
-          <BookOpen className="size-4" /> Reference
+          <BookOpen className="size-4" /> <Ui>{"Reference"}</Ui>
         </Button>
       </div>
       {showRef && (
@@ -328,7 +330,9 @@ export function NotebookPane({
           layout={layout}
           renderText={(textLang) => (
             <div className="space-y-2 text-sm leading-6">
-              <p className="font-semibold">Suva reference</p>
+              <p className="font-semibold">
+                <Ui>{"Suva reference"}</Ui>
+              </p>
               {c.summaries[textLang].map((paragraph, index) => (
                 <TracedSummaryParagraph
                   key={index}
@@ -348,7 +352,7 @@ export function NotebookPane({
       )}
 
       <label className="mt-8 block text-[0.65rem] font-bold uppercase tracking-[0.16em] text-muted-foreground">
-        Notes
+        <Ui>{"Notes"}</Ui>
         <textarea
           value={cs.notes}
           onChange={(e) => update({ ...cs, notes: e.target.value })}
@@ -374,7 +378,7 @@ export function NotebookPane({
         </Button>
         {(!apertusLive || suggestionError) && (
           <p className="text-xs text-muted-foreground" role="status">
-            Apertus unavailable
+            <Ui>{"Apertus unavailable"}</Ui>
           </p>
         )}
         {!edits && undo && undo.lang === lang && (
@@ -386,7 +390,7 @@ export function NotebookPane({
             }}
             className="inline-flex items-center gap-1.5 rounded-full px-3 py-2 hover:bg-secondary"
           >
-            <Undo2 className="size-4" /> Undo
+            <Undo2 className="size-4" /> <Ui>{"Undo"}</Ui>
           </Button>
         )}
         <Button
@@ -395,7 +399,7 @@ export function NotebookPane({
           disabled={Boolean(edits) || draft.reviewed}
           className="inline-flex items-center gap-1.5 rounded-full px-3 py-2 disabled:opacity-50"
         >
-          <Check className="size-4" /> Mark reviewed
+          <Check className="size-4" /> <Ui>{"Mark reviewed"}</Ui>
         </Button>
       </div>
       {children}
