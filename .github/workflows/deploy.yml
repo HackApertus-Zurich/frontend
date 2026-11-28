@@ -28,7 +28,7 @@ env:
   ACR: zuriapertussnnbi
   APP: iudicatum                 # public address https://iudicatum.<env>.switzerlandnorth.azurecontainerapps.io
   IMAGE: urteilsradar-web         # image name in the registry (unchanged)
-  TEMPLATE_APP: urteilsradar-web  # old app; only read once to create $APP with the same settings
+  TEMPLATE_APP: urteilsradar-web  # old app (deleted 28.11.); only needed if $APP ever has to be recreated
 
 jobs:
   check:
@@ -70,6 +70,8 @@ jobs:
           set -euo pipefail
           az extension add --name containerapp --upgrade --only-show-errors
           if ! az containerapp show -n "$APP" -g "$RG" -o none 2>/dev/null; then
+            az containerapp show -n "$TEMPLATE_APP" -g "$RG" -o none 2>/dev/null || {
+              echo "::error::$APP is missing and $TEMPLATE_APP is gone too: recreate $APP by hand (see README Deployment)"; exit 1; }
             echo "$APP does not exist yet: creating it with $TEMPLATE_APP's settings"
             az containerapp show -n "$TEMPLATE_APP" -g "$RG" -o json > tpl.json
             eval "$(python3 -c '
