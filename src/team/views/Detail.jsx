@@ -1,3 +1,4 @@
+import { Ui } from "@/lib/ui-language";
 import { useQueryClient } from "@tanstack/react-query";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
@@ -276,7 +277,7 @@ export default function Detail({
     const recovery = error && (
       <div className="row px-6 py-4 md:px-8">
         <button className="btn" onClick={load}>
-          Retry
+          <Ui>{"Retry"}</Ui>
         </button>
         <Link to="/list" search={{}}>
           Back to Triage
@@ -499,7 +500,11 @@ export default function Detail({
                   }}
                 />
                 <div className="row mt-3">
-                  {s.status === "approved" && <span className="badge-ok">Approved</span>}
+                  {s.status === "approved" && (
+                    <span className="badge-ok">
+                      <Ui>{"Approved"}</Ui>
+                    </span>
+                  )}
                   <Check report={s.checks?.de} lang="de" />
                   <Check report={s.checks?.fr} lang="fr" />
                 </div>
@@ -549,16 +554,20 @@ export default function Detail({
               href={`/api/audit/${path}`}
               title="Data hash, gate, scores, prompt and model versions, reviewer actions"
             >
-              Download audit
+              <Ui>{"Download audit"}</Ui>
             </a>
           </StudySummary>
         }
       />
       <details open className="card mt-5">
-        <summary className="cursor-pointer font-semibold">Review details</summary>
+        <summary className="cursor-pointer font-semibold">
+          <Ui>{"Review details"}</Ui>
+        </summary>
         <div className="stack mt-4">
           <div className="card stack">
-            <h3>Correct the tier</h3>
+            <h3>
+              <Ui>{"Correct the tier"}</Ui>
+            </h3>
             <div className="faint">
               Your correction and reason are used as guidance in future scoring. "Low" with a reason
               is stored as a confirmed negative, "Highly relevant" with a reason as a confirmed
@@ -566,9 +575,15 @@ export default function Detail({
             </div>
             <select value={ovTier} onChange={(e) => setOvTier(e.target.value)}>
               <option value="">Keep model tier</option>
-              <option value="high">Highly relevant</option>
-              <option value="moderate">Moderate</option>
-              <option value="low">Low</option>
+              <option value="high">
+                <Ui>{"Highly relevant"}</Ui>
+              </option>
+              <option value="moderate">
+                <Ui>{"Moderate"}</Ui>
+              </option>
+              <option value="low">
+                <Ui>{"Low"}</Ui>
+              </option>
             </select>
             <input
               placeholder="Reason (e.g. 'change of practice on Art. 6 para. 2 UVG')"
@@ -576,7 +591,7 @@ export default function Detail({
               onChange={(e) => setOvNote(e.target.value)}
             />
             <button className="btn" onClick={saveOverride}>
-              Save
+              <Ui>{"Save"}</Ui>
             </button>
           </div>
 

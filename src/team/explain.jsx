@@ -1,9 +1,10 @@
+import { Ui } from "@/lib/ui-language";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { JudgmentUserList } from "@/components/JudgmentUsers";
 import React, { useState } from "react";
 import { studyLink, api, fmtTs, useReviewer, TIER_LABEL } from "./api.js";
 
-const PART_COLOR = { model: "var(--accent)", rules: "var(--moderate)", sim: "#7a8ca3" };
+const PART_COLOR = { model: "var(--accent)", rules: "#206446", sim: "#7a8ca3" };
 
 export function ConfidenceChip({ c, small }) {
   if (!c) return null;
@@ -29,7 +30,9 @@ export function ScoreExplain({ x, score, signals, prefilterPass }) {
   if (!hasBreakdown) {
     return (
       <section className="study-relevance-section">
-        <h3>Score calculation</h3>
+        <h3>
+          <Ui>{"Score calculation"}</Ui>
+        </h3>
         <p className="mt-2 text-sm text-muted-foreground">
           {Number.isFinite(score) ? `Stored score: ${score}/100. ` : ""}
           Calculation details are unavailable for this judgment.
@@ -41,7 +44,9 @@ export function ScoreExplain({ x, score, signals, prefilterPass }) {
   const differs = Number.isFinite(score) && Math.abs(score - total) > 0.2;
   return (
     <section className="study-relevance-section stack">
-      <h3>Score calculation</h3>
+      <h3>
+        <Ui>{"Score calculation"}</Ui>
+      </h3>
       <div className="stackbar" title="Share of the score">
         {x.parts.map((p) => (
           <span
@@ -56,10 +61,18 @@ export function ScoreExplain({ x, score, signals, prefilterPass }) {
       <table className="mini study-score-table">
         <thead>
           <tr>
-            <th scope="col">Signal</th>
-            <th scope="col">Value</th>
-            <th scope="col">Weight</th>
-            <th scope="col">Points</th>
+            <th scope="col">
+              <Ui>{"Signal"}</Ui>
+            </th>
+            <th scope="col">
+              <Ui>{"Value"}</Ui>
+            </th>
+            <th scope="col">
+              <Ui>{"Weight"}</Ui>
+            </th>
+            <th scope="col">
+              <Ui>{"Points"}</Ui>
+            </th>
           </tr>
         </thead>
         <tbody>
@@ -67,7 +80,7 @@ export function ScoreExplain({ x, score, signals, prefilterPass }) {
             <tr key={p.key}>
               <td>
                 <span className="dotc" style={{ background: PART_COLOR[p.key] }} />
-                {p.label}
+                <Ui>{p.label}</Ui>
               </td>
               <td className="num">{Math.round(p.value)}</td>
               <td className="num faint">× {p.weight}</td>
@@ -115,7 +128,10 @@ export function ScoreExplain({ x, score, signals, prefilterPass }) {
             </div>
           )}
           <div className="inset">
-            <b>Rules</b> <span className="faint">(transparent, 0–100)</span>
+            <b>
+              <Ui>{"Rules"}</Ui>
+            </b>{" "}
+            <span className="faint">(transparent, 0–100)</span>
             {x.rules.length === 0 ? (
               <div className="faint">No rule applies.</div>
             ) : (
@@ -167,7 +183,9 @@ export function ReviewPanel({ path, review, tier, onDone, notify }) {
   return (
     <div className="card stack">
       <div className="row spread">
-        <h3>Four-eyes review</h3>
+        <h3>
+          <Ui>{"Four-eyes review"}</Ui>
+        </h3>
         <VerifiedBadge n={people.length} disputed={review?.disputed} />
       </div>
       <div className="faint">

@@ -1,3 +1,4 @@
+import { Ui } from "@/lib/ui-language";
 import { useEffect, useRef, useState } from "react";
 import { StudySourceTabs, type StudySourceTab } from "@/components/StudySourceTabs";
 import { RelevancePanel } from "@/components/RelevancePanel";
@@ -90,13 +91,14 @@ export function CasePane({
         <p className="mt-4 text-sm text-muted-foreground">
           {c.decisionDate && (
             <>
-              Decided <time dateTime={c.decisionDate}>{fmt(c.decisionDate)}</time>
+              <Ui>{"Decided"}</Ui> <time dateTime={c.decisionDate}>{fmt(c.decisionDate)}</time>
             </>
           )}
           {c.decisionDate && c.publicationDate && " · "}
           {c.publicationDate && (
             <>
-              Published <time dateTime={c.publicationDate}>{fmt(c.publicationDate)}</time>
+              <Ui>{"Published"}</Ui>{" "}
+              <time dateTime={c.publicationDate}>{fmt(c.publicationDate)}</time>
             </>
           )}
         </p>
@@ -124,7 +126,9 @@ export function CasePane({
         }
         original={
           <section className="pt-3">
-            <h2 className="text-sm font-bold">Judgment</h2>
+            <h2 className="text-sm font-bold">
+              <Ui>{"Judgment"}</Ui>
+            </h2>
             {c.judgment?.some((p) => p.heading) && (
               <nav aria-label="Jump to judgment section" className="mt-3 flex flex-wrap gap-2">
                 {c.judgment

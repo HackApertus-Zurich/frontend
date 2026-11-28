@@ -1,3 +1,4 @@
+import { Ui } from "@/lib/ui-language";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 
 export type JudgmentUser = { name: string; status: "viewed" | "edited" | "approved" };
@@ -11,7 +12,7 @@ function Initials({ user }: { user: JudgmentUser }) {
     .join("")
     .toUpperCase();
   return (
-    <span className="judgment-user" data-status={user.status} aria-hidden="true">
+    <span className="judgment-user" data-status={<Ui>{user.status}</Ui>} aria-hidden="true">
       {initials}
     </span>
   );
@@ -41,7 +42,7 @@ export function JudgmentUsers({
   if (!users?.length) {
     return (
       <span className="text-xs text-muted-foreground">
-        {users ? (compact ? "—" : "No readers recorded") : "History unavailable"}
+        {users && compact ? "—" : <Ui>{users ? "No readers recorded" : "History unavailable"}</Ui>}
       </span>
     );
   }
