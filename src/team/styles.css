@@ -95,6 +95,7 @@
     .triage-toolbar {
       display: grid;
       grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+      margin-top: 0.75rem;
     }
   }
   @media (max-width: 767px) {
