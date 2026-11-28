@@ -4,6 +4,7 @@ import { RelevancePanel } from "@/components/RelevancePanel";
 import {
   foundKeywords,
   keyFacts,
+  legalIssues,
   roundParts,
   ruleChecks,
   scoringStages,
@@ -148,5 +149,27 @@ describe("relevance explanation", () => {
     expect(html).toContain("min(1, 23.5 / 12) = 100 %");
     expect(html).toContain("(96 % + 100 %) / 2 = <b>98</b>");
     expect(html).toContain("Here: decided by chamber 8C.");
+  });
+
+  it("drops topics that only repeat a key fact", () => {
+    const topics = [
+      "Listenverletzung (Art. 6 Abs. 2 UVG), Entlastungsbeweis",
+      "Suva als Partei",
+      "Untersuchungsgrundsatz (Art. 43 ATSG)",
+      "Unfallversicherung",
+      "La Suva comme partie",
+    ];
+    expect(legalIssues(topics, { suva_party: true, field_hit: true })).toEqual([
+      "Listenverletzung (Art. 6 Abs. 2 UVG), Entlastungsbeweis",
+      "Untersuchungsgrundsatz (Art. 43 ATSG)",
+    ]);
+    // without the matching key fact the topic stays
+    expect(legalIssues(["Suva als Partei"], { suva_party: false })).toEqual(["Suva als Partei"]);
+  });
+
+  it("keeps screen-reader labels out of copied text", () => {
+    const html = renderToStaticMarkup(<RelevancePanel triage={triage} explain={explain} />);
+    expect(html).not.toContain("sr-only");
+    expect(html).toContain('role="img" aria-label="Yes"');
   });
 });

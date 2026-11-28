@@ -5,6 +5,7 @@ import {
   DEFAULT_THRESHOLDS,
   TIER_LABEL,
   keyFacts,
+  legalIssues,
   scoringStages,
   tierFor,
   type Check as SignalCheck,
@@ -21,8 +22,8 @@ function CheckIcon({ state }: { state: SignalCheck["state"] }) {
   const Icon =
     state === "yes" ? Check : state === "partial" ? CircleDot : state === "against" ? X : Minus;
   return (
-    <span className={`why-icon why-icon-${state}`} aria-hidden="true">
-      <Icon size={12} strokeWidth={2.75} />
+    <span className={`why-icon why-icon-${state}`} role="img" aria-label={STATE_TEXT[state]}>
+      <Icon size={12} strokeWidth={2.75} aria-hidden="true" />
     </span>
   );
 }
@@ -223,7 +224,7 @@ export function RelevancePanel({
   const overridden = Boolean(t.override_tier && t.override_tier !== t.tier);
   const conf = x?.confidence;
   const review = x?.review;
-  const topics = t.topics ?? [];
+  const topics = legalIssues(t.topics, f);
   const facts = keyFacts(t);
   const quotes = t.quotes ?? [];
   const reasonFr = f.reason_fr || null;
@@ -293,7 +294,6 @@ export function RelevancePanel({
           {facts.map((fact) => (
             <li key={fact.key} className={`rel-fact rel-fact-${fact.state}`}>
               <CheckIcon state={fact.state} />
-              <span className="sr-only">{STATE_TEXT[fact.state]}: </span>
               {fact.label}
             </li>
           ))}
@@ -460,7 +460,6 @@ export function RelevancePanel({
                   {stage.checks.map((check) => (
                     <li key={check.key} className={`rel-check rel-check-${check.state}`}>
                       <CheckIcon state={check.state} />
-                      <span className="sr-only">{STATE_TEXT[check.state]}: </span>
                       <span className="rel-check-body">
                         <span>{check.label}</span>
                         {check.chips && check.chips.length > 0 && (

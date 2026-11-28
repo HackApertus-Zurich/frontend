@@ -119,6 +119,21 @@ export function foundKeywords(keywords: string[] | null | undefined, limit = 8):
     .slice(0, limit);
 }
 
+// Topics that only restate a key fact (party status, the bare legal field) are not legal issues.
+const PARTY_TOPIC =
+  /^(?:die\s+)?suva\s+(?:als|ist)\s+(?:verfahrens)?partei\b|^partei(?:stellung)?\s+(?:der\s+)?suva\b|^(?:la\s+)?suva\s+(?:comme|en tant que)\s+partie\b|^suva\s+as\s+(?:a\s+)?party\b/i;
+const FIELD_TOPIC = /^(?:unfallversicherung|uvg|assurance-accidents|laa)$/i;
+
+/** Apertus topics without the ones the key facts already show. */
+export function legalIssues(topics: string[] | null | undefined, f: Features = {}): string[] {
+  return (topics ?? []).filter((topic) => {
+    const tt = topic.trim();
+    if (f.suva_party && PARTY_TOPIC.test(tt)) return false;
+    if (f.field_hit && FIELD_TOPIC.test(tt)) return false;
+    return true;
+  });
+}
+
 export function guidanceText(v: number): string {
   return v >= 80
     ? "Clarifies or refines a legal question"
