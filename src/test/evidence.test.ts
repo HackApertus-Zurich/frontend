@@ -32,3 +32,21 @@ describe("summary sentence tracing", () => {
     expect(matches("Le contrat a été résilié.", [text], true, "de", true)).toEqual([]);
   });
 });
+
+describe("segmentSentences legal abbreviations", () => {
+  it("keeps Art. 4 ATSG and consid. numbers in one sentence", () => {
+    const de = segmentSentences(
+      "Kein Unfall im Sinne von Art. 4 ATSG liegt vor. Es erwog Folgendes.",
+      "de",
+    );
+    expect(de.map((s) => s.segment.trim())).toEqual([
+      "Kein Unfall im Sinne von Art. 4 ATSG liegt vor.",
+      "Es erwog Folgendes.",
+    ]);
+    const fr = segmentSentences(
+      "Selon l'art. 6 al. 1 LAA, la Suva verse des prestations. Le recours est rejeté.",
+      "fr",
+    );
+    expect(fr).toHaveLength(2);
+  });
+});

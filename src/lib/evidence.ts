@@ -82,18 +82,23 @@ function concepts(text: string) {
   return bilingualConcepts.flatMap((pattern, index) => (pattern.test(text) ? [index] : []));
 }
 
+const LEGAL_ABBREVIATION_END =
+  /(?:^|[\s(])(?:Art|Artt|Abs|lit|Ziff|Nr|E|Erw|al|ch|let|consid|cf|vgl|bzw|ca|S|p|ff|i\.V\.m|z\.B|u\.a|resp|cons)\.\s*$/;
+
 export function segmentSentences(text: string, language: string) {
   const segmenter = new Intl.Segmenter(language, { granularity: "sentence" });
   const sentences: { segment: string; index: number }[] = [];
   for (const { segment, index } of segmenter.segment(text)) {
     const previous = sentences.at(-1);
-    if (
-      previous &&
-      /\b\d{1,2}\.\s*$/.test(previous.segment) &&
+    const dateSplit =
+      /\b\d{1,2}\.\s*$/.test(previous?.segment ?? "") &&
       /^(?:Januar|Februar|März|April|Mai|Juni|Juli|August|September|Oktober|November|Dezember)\b/.test(
         segment,
-      )
-    ) {
+      );
+    // legal abbreviations ("Art. 4 ATSG", "E. 3.2", "al. 2", "consid. 5") are not sentence ends
+    const abbreviationSplit =
+      LEGAL_ABBREVIATION_END.test(previous?.segment ?? "") || /^[\d\p{Ll}]/u.test(segment);
+    if (previous && (dateSplit || abbreviationSplit)) {
       previous.segment += segment;
     } else {
       sentences.push({ segment, index });
