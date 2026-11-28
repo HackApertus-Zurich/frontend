@@ -69,44 +69,34 @@ jobs:
         run: |
           set -euo pipefail
           az extension add --name containerapp --upgrade --only-show-errors
-          if az containerapp show -n "$APP" -g "$RG" -o none 2>/dev/null; then
-            echo "$APP exists"; exit 0
-          fi
-          echo "$APP does not exist yet: creating it from $TEMPLATE_APP's settings"
-          az containerapp show -n "$TEMPLATE_APP" -g "$RG" -o json > tpl.json
-          python3 - <<'PY' > create.sh
+          if ! az containerapp show -n "$APP" -g "$RG" -o none 2>/dev/null; then
+            echo "$APP does not exist yet: creating it with $TEMPLATE_APP's settings"
+            az containerapp show -n "$TEMPLATE_APP" -g "$RG" -o json > tpl.json
+            eval "$(python3 -c '
           import json, shlex
-          a = json.load(open("tpl.json"))
-          p = a["properties"]; cfg = p["configuration"]; t = p["template"]; c = t["containers"][0]
-          ing = cfg.get("ingress") or {}; sc = t.get("scale") or {}; res = c.get("resources") or {}
-          reg = (cfg.get("registries") or [{}])[0]
-          print("# template summary:", json.dumps({"registry": {k: reg.get(k) for k in ("server", "identity", "username", "passwordSecretRef")},
-                "env": [e.get("name") + ("=<secretRef>" if e.get("secretRef") else "") for e in c.get("env", [])],
-                "ingress": {k: ing.get(k) for k in ("external", "targetPort", "transport")}, "scale": sc, "resources": res,
-                "identity": a.get("identity", {}).get("type")}))
-          args = ["az", "containerapp", "create", "-n", "$APP", "-g", "$RG", "--environment", p["managedEnvironmentId"],
-                  "--image", "$ACR.azurecr.io/$IMAGE:$TAG", "--ingress", "external" if ing.get("external") else "internal",
-                  "--target-port", str(ing.get("targetPort", 3000)),
-                  "--min-replicas", str(sc.get("minReplicas", 1)), "--max-replicas", str(sc.get("maxReplicas", 2)),
-                  "--cpu", str(res.get("cpu", 0.5)), "--memory", str(res.get("memory", "1Gi"))]
-          envs = [f'{e["name"]}={e["value"]}' for e in c.get("env", []) if "value" in e and not e.get("secretRef")]
-          if envs: args += ["--env-vars", *envs]
-          line = " ".join(a if a.startswith("$") else shlex.quote(a) for a in args)
-          line = line.replace("'$ACR.azurecr.io/$IMAGE:$TAG'", '"$ACR.azurecr.io/$IMAGE:$TAG"')
-          ident = reg.get("identity")
-          if ident and ident.lower() != "system":
-              line += f" --user-assigned {shlex.quote(ident)} --registry-server $ACR.azurecr.io --registry-identity {shlex.quote(ident)}"
-          else:
-              # system identity on a new app would need an AcrPull role assignment (not allowed for this deploy identity): use ACR admin credentials
-              line += ' --registry-server $ACR.azurecr.io --registry-username "$ACR_USER" --registry-password "$ACR_PASS"'
-              print('az acr update -n "$ACR" --admin-enabled true -o none')
-              print('ACR_USER=$(az acr credential show -n "$ACR" --query username -o tsv)')
-              print('ACR_PASS=$(az acr credential show -n "$ACR" --query "passwords[0].value" -o tsv); echo "::add-mask::$ACR_PASS"')
-          print(line + " -o none")
-          PY
-          grep '^# template' create.sh
-          bash -euo pipefail create.sh
-          echo "created $APP"
+          p = json.load(open("tpl.json"))["properties"]; t = p["template"]; c = t["containers"][0]; sc = t.get("scale") or {}; r = c.get("resources") or {}
+          env = " ".join(shlex.quote(e["name"] + "=" + e["value"]) for e in c.get("env", []) if "value" in e)
+          env_id = shlex.quote(p["managedEnvironmentId"]); minr = sc.get("minReplicas", 1); maxr = sc.get("maxReplicas", 2)
+          cpu = r.get("cpu", 0.5); mem = r.get("memory", "1Gi")
+          print(f"ENV_ID={env_id} MINR={minr} MAXR={maxr} CPU={cpu} MEM={mem} ENVVARS={shlex.quote(env)}")
+          ')"
+                      # cannot grant AcrPull to a new managed identity), then switch to our image in the next step.
+            az containerapp create -n "$APP" -g "$RG" --environment "$ENV_ID" --image mcr.microsoft.com/k8se/quickstart:latest --system-assigned \
+              --ingress external --target-port 80 --min-replicas "$MINR" --max-replicas "$MAXR" --cpu "$CPU" --memory "$MEM" -o none
+            echo "created $APP"
+          fi
+          # The app pulls from ACR with its own system identity. Granting it AcrPull needs Owner rights, so that is a
+          # one-time manual step (docs: README "Azure"); fail clearly until it is done.
+          if [ "$(az containerapp show -n "$APP" -g "$RG" --query "properties.configuration.registries[?server=='$ACR.azurecr.io'].identity | [0]" -o tsv)" != "system" ]; then
+            echo "::error::$APP cannot pull from $ACR yet: grant its system identity AcrPull and run 'az containerapp registry set -n $APP -g $RG --server $ACR.azurecr.io --identity system'"
+            exit 1
+          fi
+          # same env vars as the old app (backend address), also if an earlier create stopped half-way
+          if az containerapp show -n "$TEMPLATE_APP" -g "$RG" -o none 2>/dev/null; then
+            az containerapp show -n "$TEMPLATE_APP" -g "$RG" --query "properties.template.containers[0].env[?value].[name,value]" -o tsv |
+              while IFS=$'\t' read -r k v; do az containerapp update -n "$APP" -g "$RG" --set-env-vars "$k=$v" -o none; echo "env $k set"; done
+          fi
+          az containerapp ingress update -n "$APP" -g "$RG" --target-port 3000 -o none
 
       - name: Update Container App
         run: |
