@@ -1,14 +1,39 @@
 # iudicatum · Frontend
 
-**The web app where Suva's lawyers review the Federal Supreme Court rulings that Apertus flagged, and approve their German and French summaries.**
+**The web app where lawyers review the Swiss Federal Supreme Court rulings that Apertus flagged as relevant, and approve their German and French summaries.**
 
-Hack Apertus Zurich 2026 · Challenge partner: **Suva** · *Identification of relevant Federal Court judgements and preparation of a legal summary*
+[![License: Apache 2.0](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](LICENSE)
+[![TypeScript](https://img.shields.io/badge/TypeScript-3178C6.svg?logo=typescript&logoColor=white)](tsconfig.json)
+[![React 19](https://img.shields.io/badge/React-19-61DAFB.svg?logo=react&logoColor=black)](package.json)
+[![TanStack Start](https://img.shields.io/badge/TanStack-Start-FF4154.svg)](https://tanstack.com/start)
+[![Node 22](https://img.shields.io/badge/node-22.12%2B-339933.svg?logo=node.js&logoColor=white)](package.json)
+[![Deploy](https://github.com/HackApertus-Zurich/frontend/actions/workflows/deploy.yml/badge.svg)](https://github.com/HackApertus-Zurich/frontend/actions/workflows/deploy.yml)
+[![PRs welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](CONTRIBUTING.md)
 
-[Live app](https://iudicatum.whiteisland-2c7c3ee1.switzerlandnorth.azurecontainerapps.io) · [Backend repo](https://github.com/HackApertus-Zurich/backend) · [Technical report](https://github.com/HackApertus-Zurich/backend/blob/main/technical_report.md)
+[Live demo](https://iudicatum.whiteisland-2c7c3ee1.switzerlandnorth.azurecontainerapps.io) · [Backend](https://github.com/HackApertus-Zurich/backend) · [Technical report](https://github.com/HackApertus-Zurich/backend/blob/main/technical_report.md) · [Contributing](CONTRIBUTING.md)
 
 ![Dashboard](docs/screenshots/dashboard.jpg)
 
-iudicatum (internal name: *Urteilsradar*) crawls every ruling the Federal Supreme Court decided in a quarter, scores each for relevance to Suva with Apertus, and drafts DE and FR summaries. The pipeline and API live in the [backend repo](https://github.com/HackApertus-Zurich/backend). This repository is the interface: a TanStack Start (React) app that lists, explains and lets lawyers correct and approve what the pipeline produced.
+iudicatum reads every ruling the Swiss Federal Supreme Court decides in a quarter, scores each for relevance to accident insurance with [Apertus](https://huggingface.co/swiss-ai/Apertus-v1.5-70B), the open Swiss LLM, and drafts DE and FR summaries. The pipeline and API live in the [backend repo](https://github.com/HackApertus-Zurich/backend). This repository is the open-source interface: a TanStack Start (React) app to list, explain, correct and approve what the pipeline produced.
+
+It started as the Suva challenge at [Hack Apertus](https://hackapertus.ch/) Zurich 2026.
+
+## Quick start
+
+The fastest way is the backend's Docker setup, which builds this app too:
+
+```bash
+git clone https://github.com/HackApertus-Zurich/backend.git && cd backend
+docker compose up --build       # web app on http://localhost:3000
+```
+
+To work on the frontend itself, with the backend running on port 8000:
+
+```bash
+git clone https://github.com/HackApertus-Zurich/frontend.git && cd frontend
+npm ci
+npm run dev -- --host localhost --port 5175     # http://localhost:5175, proxies /api to :8000
+```
 
 ---
 
@@ -26,13 +51,16 @@ iudicatum (internal name: *Urteilsradar*) crawls every ruling the Federal Suprem
 - [Scripts](#scripts)
 - [Deployment and CI/CD](#deployment-and-cicd)
 - [Project structure](#project-structure)
+- [Contributing](#contributing)
+- [Acknowledgements](#acknowledgements)
+- [Citation](#citation)
 - [License](#license)
 
 ---
 
 ## Why
 
-Each quarter the Federal Supreme Court decides about 2,000 rulings; for Q2 2026 it was **2,096**. Only a few dozen matter for accident insurance. The backend ranks them and writes draft summaries, but a lawyer still decides. The app is built for that decision: see the score, see why, read the summary side by side in German and French, fix it, approve it, and have a colleague confirm.
+Each quarter the Swiss Federal Supreme Court decides about 2,000 rulings; for Q2 2026 it was **2,096**. Only a few dozen matter for accident insurance. The backend ranks them and writes draft summaries, but a lawyer still decides. Lawyers at Suva, Switzerland's largest accident insurer, used to do this by hand. The app is built for that decision: see the score, see why, read the summary side by side in German and French, fix it, approve it, and have a colleague confirm.
 
 ## Features
 
@@ -199,6 +227,32 @@ Azure login is OIDC (a federated credential for this repo's `main` branch), so n
 └── package.json
 ```
 
+## Contributing
+
+Contributions are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) first. In short: open an issue for larger changes, work on a branch, run `npm test` and `npm run lint`, and open a pull request into `main`. Never push to `main` directly, because it deploys to production and syncs to Lovable.
+
+Everyone taking part is expected to follow the [Contributor Covenant Code of Conduct](https://www.contributor-covenant.org/version/2/1/code_of_conduct/). Please report security issues privately through [GitHub security advisories](https://github.com/HackApertus-Zurich/frontend/security/advisories/new).
+
+## Acknowledgements
+
+- [Suva](https://www.suva.ch/) for the challenge and the example summaries that make up the reference data set.
+- [Hack Apertus](https://hackapertus.ch/) for organising the hackathon.
+- The [Swiss AI Initiative](https://www.swiss-ai.org/) for [Apertus](https://huggingface.co/swiss-ai/Apertus-v1.5-70B).
+- [TanStack](https://tanstack.com/), [shadcn/ui](https://ui.shadcn.com/), [Radix UI](https://www.radix-ui.com/) and [Lovable](https://lovable.dev/).
+
+## Citation
+
+Please cite the backend repository, which has a [`CITATION.cff`](https://github.com/HackApertus-Zurich/backend/blob/main/CITATION.cff):
+
+```bibtex
+@software{iudicatum_2026,
+  title  = {iudicatum: relevance triage and bilingual summaries of Swiss Federal Supreme Court rulings with Apertus},
+  author = {{iudicatum contributors}},
+  year   = {2026},
+  url    = {https://github.com/HackApertus-Zurich/backend}
+}
+```
+
 ## License
 
-This repository has no LICENSE file yet; the [backend](https://github.com/HackApertus-Zurich/backend/blob/main/LICENSE) is under the Apache License 2.0. All Hack Apertus projects are open source, see section 6 of the [terms and conditions](https://hackapertus.ch/terms-and-conditions).
+Released under the [Apache License 2.0](LICENSE), the same as the [backend](https://github.com/HackApertus-Zurich/backend). The reference data set in `src/data/` contains example summaries provided by Suva for the challenge.
