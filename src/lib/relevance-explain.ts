@@ -72,6 +72,7 @@ export type Check = {
   state: "yes" | "no" | "partial" | "against";
   label: string;
   detail?: string | undefined;
+  hint?: string | undefined;
   points?: number;
   chips?: string[];
 };
@@ -133,6 +134,35 @@ export function legalIssues(topics: string[] | null | undefined, f: Features = {
     return true;
   });
 }
+
+/** Hover hints that teach what each part of the relevance panel means. */
+export const HINTS = {
+  score:
+    "Relevance score from 0 to 100. It combines Apertus' assessment, fixed rule checks and similarity to rulings Suva selected before.",
+  override: "A lawyer changed the tier. Their reason is shown below and guides future scoring.",
+  confidence:
+    "How sure the system is about the tier (0–100): high when Apertus and the rule checks agree and the score is far from a cutoff. With low confidence, read the ruling yourself.",
+  edge: "Something makes the tier uncertain, e.g. the score is close to a cutoff or Apertus and the rules disagree. Please double-check.",
+  verified: "A lawyer approved the summary or agreed with this assessment.",
+  doubleChecked: "Two different lawyers agreed with this assessment (four-eyes principle).",
+  disputed: "A reviewer disagreed with this assessment. See the review details.",
+  issues: "The legal questions the ruling decides, as identified by Apertus from the ruling text.",
+  issue: "Legal question identified by Apertus in this ruling.",
+  why: "Apertus' explanation in two sentences, in German and French.",
+  passages:
+    "Verbatim quotes Apertus based its assessment on. Each quote is checked against the ruling text; quotes that cannot be found are discarded.",
+  keyword:
+    "Term from the insurance-law keyword list found in the ruling text. Lawyers can edit the list in Settings.",
+  points: "Points this check adds to the rule score (0–100).",
+  stageMath: "The step's value (0–100) × its weight = the points it adds to the score.",
+  stage: {
+    gate: "A fast screen before any AI is used. Rulings without a link to accident or disability insurance are not sent to Apertus.",
+    rules: "Fixed checks on the text: same input, same result.",
+    model:
+      "Apertus, the Swiss open language model, reads the ruling with Suva's selection criteria.",
+    sim: "Text comparison with the rulings Suva selected and summarised in the past.",
+  },
+};
 
 export function guidanceText(v: number): string {
   return v >= 80
@@ -364,35 +394,83 @@ export function scoringStages(t: TriageRow, x?: Explain | null): Stage[] {
 export function keyFacts(t: TriageRow): Check[] {
   const f = t.features ?? {};
   const facts: Check[] = [];
-  if (f.suva_party) facts.push({ key: "party", state: "yes", label: "Suva is a party" });
-  if (f.field_hit) facts.push({ key: "field", state: "yes", label: "Accident insurance" });
-  else if (f.iv_field) facts.push({ key: "field", state: "yes", label: "Disability insurance" });
-  if (f.chamber === "8C") facts.push({ key: "chamber", state: "yes", label: "Chamber 8C" });
+  const add = (key: string, state: Check["state"], label: string, hint: string) =>
+    facts.push({ key, state, label, hint });
+  if (f.suva_party)
+    add(
+      "party",
+      "yes",
+      "Suva is a party",
+      "Suva is named as a party in the ruling. This adds points but is not required: more than half of the rulings Suva selected involved other insurers or IV offices.",
+    );
+  if (f.field_hit)
+    add(
+      "field",
+      "yes",
+      "Accident insurance",
+      "The court filed the ruling under accident insurance (UVG).",
+    );
+  else if (f.iv_field)
+    add(
+      "field",
+      "yes",
+      "Disability insurance",
+      "The court filed the ruling under disability insurance (IV). IV rulings often decide questions that also apply to accident insurance through the ATSG.",
+    );
+  if (f.chamber === "8C")
+    add(
+      "chamber",
+      "yes",
+      "Chamber 8C",
+      "The Federal Supreme Court's fourth public-law division (8C) decides accident and disability insurance appeals.",
+    );
   if ((f.uvg_articles ?? 0) > 0)
-    facts.push({
-      key: "articles",
-      state: "yes",
-      label: `${f.uvg_articles} UVG/UVV citation${f.uvg_articles === 1 ? "" : "s"}`,
-    });
+    add(
+      "articles",
+      "yes",
+      `${f.uvg_articles} UVG/UVV citation${f.uvg_articles === 1 ? "" : "s"}`,
+      "How often the ruling cites articles of the UVG or UVV (Federal Act and Ordinance on Accident Insurance).",
+    );
   if (finite(f.guidance))
-    facts.push({
-      key: "guidance",
-      state: f.guidance >= 80 ? "yes" : f.guidance >= 40 ? "partial" : "no",
-      label:
-        f.guidance >= 80
-          ? "Clarifies the law"
-          : f.guidance >= 40
-            ? "Settled practice applied"
-            : "Routine",
-    });
+    add(
+      "guidance",
+      f.guidance >= 80 ? "yes" : f.guidance >= 40 ? "partial" : "no",
+      f.guidance >= 80
+        ? "Clarifies the law"
+        : f.guidance >= 40
+          ? "Settled practice applied"
+          : "Routine",
+      `Apertus rates the guidance value for future cases at ${Math.round(f.guidance)}/100. 80 or more: the ruling clarifies or refines a legal question. 40–79: known principles applied to a typical case, useful as an example. Below 40: routine.`,
+    );
   // similarity only counts once the pre-filter has passed
   if (t.prefilter_pass && finite(f.sim_score) && f.sim_score >= 70)
-    facts.push({ key: "similar", state: "yes", label: "Like past Suva selections" });
-  if (f.procedural) facts.push({ key: "procedural", state: "against", label: "Procedural only" });
+    add(
+      "similar",
+      "yes",
+      "Like past Suva selections",
+      "The text closely matches rulings Suva selected and summarised before.",
+    );
+  if (f.procedural)
+    add(
+      "procedural",
+      "against",
+      "Procedural only",
+      "The court did not decide on the merits (e.g. the appeal was not entered into). Usually not relevant unless it settles a general procedural question.",
+    );
   if ((f.negative_score ?? 0) > 0)
-    facts.push({ key: "negative", state: "against", label: "Off-topic terms" });
+    add(
+      "negative",
+      "against",
+      "Off-topic terms",
+      "The text contains terms from unrelated fields (criminal, tax, construction or immigration law).",
+    );
   if (!t.prefilter_pass)
-    facts.push({ key: "gate", state: "against", label: "Pre-filter not passed" });
+    add(
+      "gate",
+      "against",
+      "Pre-filter not passed",
+      "No link to accident or disability insurance was found, so Apertus did not read the ruling.",
+    );
   return facts;
 }
 

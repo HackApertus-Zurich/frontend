@@ -1547,3 +1547,32 @@ button.arrival-day {
 .rel-explain-body ol {
   list-style: decimal;
 }
+/* hover hints */
+.rel-hint {
+  cursor: help;
+}
+.rel-kicker.rel-hint,
+.rel-stage-title.rel-hint {
+  text-decoration: underline dotted;
+  text-decoration-color: color-mix(in oklch, currentColor 45%, transparent);
+  text-underline-offset: 0.2em;
+}
+.rel-hint:focus-visible,
+.rel-hint-plain:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+  border-radius: 0.375rem;
+}
+.rel-hint-plain {
+  display: inline-flex;
+  cursor: help;
+}
+.rel-topics li,
+.rel-keywords mark {
+  cursor: help;
+}
+.rel-hint-content {
+  max-width: 18rem;
+  line-height: 1.45;
+  text-wrap: pretty;
+}

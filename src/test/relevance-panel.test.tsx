@@ -121,7 +121,7 @@ describe("relevance explanation", () => {
       at("Consideration 4.1"),
       at("How the system decided"),
       at("Pre-filter"),
-      at("<mark>unfallkausal</mark>"),
+      at(">unfallkausal</mark>"),
       at("Applies settled principles to a typical case"),
       at("Very close to rulings Suva has summarised before"),
       at("Confidence 98/100"),
@@ -171,5 +171,14 @@ describe("relevance explanation", () => {
     const html = renderToStaticMarkup(<RelevancePanel triage={triage} explain={explain} />);
     expect(html).not.toContain("sr-only");
     expect(html).toContain('role="img" aria-label="Yes"');
+  });
+
+  it("gives the key facts hover hints and says other insurers count too", () => {
+    const facts = keyFacts(triage);
+    expect(facts.every((f) => f.hint)).toBe(true);
+    expect(facts[0]?.hint).toContain("not required");
+    const html = renderToStaticMarkup(<RelevancePanel triage={triage} explain={explain} />);
+    expect(html).toContain("Not only Suva cases.");
+    expect(html).toContain("More than half of the rulings Suva selected");
   });
 });
