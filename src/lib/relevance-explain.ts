@@ -20,6 +20,7 @@ export type Features = {
   top_keywords?: string[] | null;
   feature_score?: number | null;
   sim_score?: number | null;
+  similarity?: number | null;
   topic_fit?: number | null;
   guidance?: number | null;
   llm_overall?: number | null;

@@ -41,6 +41,7 @@ const triage = {
     ],
     feature_score: 89,
     sim_score: 100,
+    similarity: 127.36,
     llm_overall: 85,
     topic_fit: 95,
     guidance: 75,
@@ -132,5 +133,20 @@ describe("relevance explanation", () => {
     expect(renderToStaticMarkup(<RelevancePanel triage={{ score: null }} />)).toContain(
       "not been scored yet",
     );
+  });
+
+  it("explains every number with the real calculation", () => {
+    const html = renderToStaticMarkup(
+      <RelevancePanel triage={{ ...triage, model: "apertus-v1-5-8b" }} explain={explain} />,
+    );
+    expect(html).toContain("How is this calculated?");
+    expect(html).toContain("Score = 0.65 × Apertus + 0.25 × rule checks + 0.1 × similarity");
+    expect(html).toContain("30 + 20 + 10 + 4 + 25 = <b>89</b> of 100");
+    expect(html).toContain("(85 + 95 + 75) / 3 = <b>85</b>");
+    expect(html).toContain("min(100, 127.4 × 4) = <b>100</b>");
+    expect(html).toContain("1 − |85 − 89| / 100 = 96 %");
+    expect(html).toContain("min(1, 23.5 / 12) = 100 %");
+    expect(html).toContain("(96 % + 100 %) / 2 = <b>98</b>");
+    expect(html).toContain("Here: decided by chamber 8C.");
   });
 });
