@@ -5,6 +5,7 @@ export const uiMessages: Record<string, { de: string; fr: string }> = Object.fro
       ["On the go", "Unterwegs", "En déplacement"],
       ["Triage", "Triage", "Tri"],
       ["Summary", "Zusammenfassung", "Résumé"],
+      ["Summary (short)", "Resümee", "Résumé"],
       ["Evaluation", "Auswertung", "Évaluation"],
       ["Settings", "Einstellungen", "Paramètres"],
       ["Interface language", "Sprache der Benutzeroberfläche", "Langue de l’interface"],
