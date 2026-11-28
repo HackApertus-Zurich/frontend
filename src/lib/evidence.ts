@@ -82,6 +82,26 @@ function concepts(text: string) {
   return bilingualConcepts.flatMap((pattern, index) => (pattern.test(text) ? [index] : []));
 }
 
+export function segmentSentences(text: string, language: string) {
+  const segmenter = new Intl.Segmenter(language, { granularity: "sentence" });
+  const sentences: { segment: string; index: number }[] = [];
+  for (const { segment, index } of segmenter.segment(text)) {
+    const previous = sentences.at(-1);
+    if (
+      previous &&
+      /\b\d{1,2}\.\s*$/.test(previous.segment) &&
+      /^(?:Januar|Februar|März|April|Mai|Juni|Juli|August|September|Oktober|November|Dezember)\b/.test(
+        segment,
+      )
+    ) {
+      previous.segment += segment;
+    } else {
+      sentences.push({ segment, index });
+    }
+  }
+  return sentences;
+}
+
 export function matches(
   text: string,
   paragraphs: string[],
@@ -92,14 +112,17 @@ export function matches(
   const words = tokens(text);
   const needles = concepts(text);
   const refs = references(text);
-  const segmenter = new Intl.Segmenter(sourceLanguage, { granularity: "sentence" });
   const sentences = paragraphs.flatMap((text, index) =>
-    [...segmenter.segment(text)].map(({ segment, index: offset }) => ({
+    segmentSentences(text, sourceLanguage).map(({ segment, index: offset }) => ({
       index,
       quote: segment.trimEnd(),
       offset,
     })),
   );
+  const canonical = (value: string) => value.trim().replace(/\s+/g, " ");
+  const original = canonical(text);
+  const exact = sentences.find((passage) => canonical(passage.quote) === original);
+  if (exact) return [exact];
   const ranked = sentences
     .map((passage) => {
       const { quote: paragraph } = passage;
@@ -127,4 +150,18 @@ export function matches(
   if (strong.length || !includeLikely) return strong.map(({ passage }) => passage);
   const closest = ranked.find((item) => item.likely);
   return closest ? [closest.passage] : [];
+}
+
+export function findParallelSentence(
+  sentence: string,
+  sourceQuote: string | undefined,
+  paragraphs: string[],
+  language: string,
+) {
+  return matches(
+    sourceQuote ? `${sentence} ${sourceQuote}` : sentence,
+    paragraphs,
+    true,
+    language,
+  )[0]?.quote;
 }
