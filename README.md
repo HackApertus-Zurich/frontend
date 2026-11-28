@@ -69,10 +69,24 @@ Each quarter the Swiss Federal Supreme Court decides about 2,000 rulings; for Q2
 | **Dashboard** | `/` | New rulings, what needs human attention, a judgment calendar, latest rulings and recent team activity. |
 | **On the go** | `/go` | Swipe through ranked rulings one card at a time: score, dates and the reason. Mark as read or save to study. |
 | **Triage** | `/list` | The quarter's hit list. Counts per tier (high, moderate, low), edge cases and review status, filters by quarter, dates and topics, sorted by score. Expand a row for the reason. |
-| **Summary** | `/study` | One ruling: relevance score with confidence, DE/FR reason, scoring signals (model, rules, similarity), the original text, and the DE and FR summaries side by side. Edit, approve, write missing summaries, download an audit file. |
+| **Summary** | `/study` | One ruling: why it is relevant for Suva (see below), the original text, and the DE and FR summaries side by side. Edit, approve, write missing summaries, download an audit file. |
 | **Evaluation** | `/evaluation` | KPIs for the quarter and the backtest against Suva's own list (recall, precision, F2), with how it improved across prompt versions. |
 | **Settings** | `/settings` | Background, daily update schedule, relevance weights and cutoffs with a live backtest preview, model instructions, change history. |
 | **Intake** | `/intake` | Add rulings by case number. |
+
+### Why a ruling is relevant: explainability for lawyers
+
+The relevance panel on each ruling answers "why should Suva read this?" in the order a lawyer reads, and shows everything the backend stored for the ruling:
+
+1. **Verdict:** score, tier (highly / moderately / low relevant), confidence, lawyer review status, edge-case warning.
+2. **Key legal issues** found by Apertus (e.g. *Unfallkausalität*, *Beweiswert versicherungsinterner Gutachten*) and **key facts** (Suva is a party, accident insurance, chamber 8C, UVG citations, clarifies the law or applies settled practice, close to past Suva selections). Topics that only repeat a key fact are left out.
+3. **Why it matters for Suva:** Apertus' reason in German or French.
+4. **Decisive passages:** verbatim quotes with their consideration number, each checked against the ruling text, with *Show in judgment* to jump to the passage.
+5. **How the system decided:** the pre-filter, the rule checks with their points and the keywords found, the three Apertus ratings, the similarity to Suva's past selections, the weighted total, the cutoffs, the confidence calculation, the model and the date. Each step has a *How is this calculated?* toggle that walks through this ruling's real numbers, e.g. `(85 + 95 + 75) / 3 = 85` and `85 × 0.65 = 55.2`.
+
+Hover hints explain every badge, heading, fact and number. The panel follows the interface language (English, German, French). The formulas mirror the backend (`prefilter.feature_score`, `triage.combine`, `explain.confidence`) and live in `src/lib/relevance-explain.ts`, the texts in `src/lib/relevance-i18n.ts`.
+
+Not only Suva cases count: rulings of other accident insurers and IV offices are assessed the same way. Of the rulings on Suva's own Q4 2025 + Q1 2026 list, 31 of 59 (53 %) did not have Suva as a party.
 
 Every lawyer enters their name, and every edit, approval, re-tiering and review is logged with who, when and why. A ruling is *checked* after one approval and *double-checked* after two different people agree. Personal review state and notebook drafts stay in the browser (localStorage); team edits, approvals and settings are stored by the backend.
 
@@ -214,9 +228,10 @@ Azure login is OIDC (a federated credential for this repo's `main` branch), so n
 ├── src/
 │   ├── routes/          # file-based routes: index (Dashboard), go, list (Triage), study (Summary),
 │   │                    # evaluation, settings, intake, search; __root.tsx is the app shell
-│   ├── components/      # Toolbar, CasePane, StudySummary, RelevanceGauge, ... and ui/ (shadcn)
+│   ├── components/      # Toolbar, CasePane, RelevancePanel, StudySummary, RelevanceGauge, ... and ui/ (shadcn)
 │   ├── team/            # team workspace: daily update, reviewer views, API client
-│   ├── lib/             # notebook state (localStorage), page metadata, evidence, search helpers
+│   ├── lib/             # notebook state (localStorage), relevance explanation and its EN/DE/FR texts,
+│   │                    # interface language, page metadata, evidence, search helpers
 │   ├── data/            # Suva's historical reference cases
 │   ├── test/            # Vitest tests
 │   └── server.ts        # Node entry: SSR and the /api proxy
