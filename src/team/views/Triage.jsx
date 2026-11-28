@@ -25,6 +25,7 @@ import {
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { JudgmentUsers } from "@/components/JudgmentUsers";
 import { findHistoricalJudgments } from "@/lib/judgment-search";
+import { foundKeywords } from "@/lib/relevance-explain";
 import { useNotebook } from "@/lib/use-notebook";
 import { api, WINDOWS, fmtDate } from "../api.js";
 import { VerifiedBadge } from "../explain.jsx";
@@ -128,6 +129,9 @@ function SummaryStatus({ ruling }) {
   );
 }
 
+// scoring_signals keys -> labels in the translation table (lib/ui-messages)
+const SIGNAL_LABELS = { model: "Model", rules: "Rules", similarity: "Similarity" };
+
 function RatingSignals({ ruling }) {
   const signals = Object.entries(ruling.scoring_signals ?? {}).filter(([, value]) =>
     Number.isFinite(value),
@@ -137,7 +141,7 @@ function RatingSignals({ ruling }) {
       {signals.length ? (
         signals.map(([label, value]) => (
           <span key={label} className="ruling-signal">
-            <Ui>{label}</Ui> <strong>{Math.round(value)}</strong>
+            <Ui>{SIGNAL_LABELS[label] ?? label}</Ui> <strong>{Math.round(value)}</strong>
           </span>
         ))
       ) : (
@@ -342,6 +346,20 @@ const Row = memo(function Row({ r, onOpen, historical = false, toStudy = false }
                     </ul>
                   </div>
                 )}
+                {foundKeywords(r.top_keywords).length > 0 && (
+                  <div className="ruling-detail-topics">
+                    <h4>
+                      <Ui>{"Keywords found"}</Ui> (<Ui>{"Rules"}</Ui>)
+                    </h4>
+                    <ul className="row">
+                      {foundKeywords(r.top_keywords).map((keyword) => (
+                        <li key={keyword} className="tag" lang="de">
+                          {keyword}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
               </div>
               {!historical && (
                 <div className="ruling-detail-section ruling-detail-assessment">
@@ -499,6 +517,7 @@ function referenceRows(notebook, caseId, query, reviewStatus, rankings, users) {
       ...judgment.summaries.de,
       ...judgment.summaries.fr,
       ranking?.reason,
+      ...foundKeywords(ranking?.top_keywords),
     ]
       .join(" ")
       .toLowerCase();
@@ -522,6 +541,7 @@ function referenceRows(notebook, caseId, query, reviewStatus, rankings, users) {
         reason: ranking?.reason,
         override: ranking?.override,
         topics: ranking?.topics,
+        top_keywords: ranking?.top_keywords,
         scoring_signals: ranking?.scoring_signals,
         users: users ? (users[judgment.id] ?? ranking?.users ?? []) : ranking?.users,
         personal_status: personalStatus,
@@ -594,7 +614,14 @@ export default function Triage({
         setError("");
         // precompute the search text once per load instead of on every keystroke
         d.forEach((r) => {
-          r._q = [r.case_id, r.reason, r.legal_field, r.subject, ...(r.topics || [])]
+          r._q = [
+            r.case_id,
+            r.reason,
+            r.legal_field,
+            r.subject,
+            ...(r.topics || []),
+            ...foundKeywords(r.top_keywords),
+          ]
             .join(" ")
             .toLowerCase();
         });
