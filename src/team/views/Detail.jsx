@@ -1,3 +1,4 @@
+import { useQueryClient } from "@tanstack/react-query";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { Segmented } from "@/components/NotebookPane";
@@ -10,8 +11,11 @@ import {
   TracedSummaryParagraph,
   useSummaryTrace,
 } from "@/components/StudySummary";
+import { HighlightControls, HighlightResults } from "@/components/StudyHighlight";
+import { useJudgmentActivity } from "@/lib/use-judgment-activity";
+import { useStudyHighlight } from "@/lib/use-study-highlight";
 import { StudyPanes } from "@/components/StudyPanes";
-import { matches } from "@/lib/evidence";
+import { coveredSourcePassages, matches } from "@/lib/evidence";
 import { api, fmtDate, getUser } from "../api.js";
 import { Check, Paragraphs, TierChip } from "../components.jsx";
 import { ConfidenceChip, History, ReviewPanel, ScoreExplain } from "../explain.jsx";
@@ -47,6 +51,34 @@ function highlight(text, quotes) {
   return out;
 }
 
+function markPassages(text, excerpts, trace, coveredExcerpts) {
+  const ranges = excerpts.map(({ offset = 0, quote }) => ({
+    start: offset,
+    end: offset + (quote?.length ?? text.length),
+    covered: coveredExcerpts.has(quote),
+    traced: trace?.offset === offset && trace?.quote === quote,
+  }));
+  const edges = [
+    ...new Set([0, text.length, ...ranges.flatMap(({ start, end }) => [start, end])]),
+  ].sort((a, b) => a - b);
+  return edges.slice(1).map((end, i) => {
+    const start = edges[i];
+    const matching = ranges.filter((item) => start >= item.start && end <= item.end);
+    const content = text.slice(start, end);
+    return matching.length ? (
+      <mark
+        key={start}
+        className={matching.some(({ covered }) => covered) ? "study-covered" : undefined}
+        data-study-source-match={matching.some(({ traced }) => traced) || undefined}
+      >
+        {content}
+      </mark>
+    ) : (
+      content
+    );
+  });
+}
+
 export default function Detail({
   caseId,
   notify,
@@ -57,7 +89,9 @@ export default function Detail({
   layout,
   setLayout,
 }) {
+  const queryClient = useQueryClient();
   const [d, setD] = useState(null);
+  useJudgmentActivity(d?.ruling?.case_id === caseId ? caseId : undefined);
   const [busy, setBusy] = useState("");
   const [edit, setEdit] = useState(false);
   const [de, setDe] = useState("");
@@ -69,7 +103,6 @@ export default function Detail({
   const [error, setError] = useState("");
   const [trace, setTrace] = useState([]);
   const [traceMessage, setTraceMessage] = useState("");
-  const [excerpt, setExcerpt] = useState("");
   const sourceReader = useRef(null);
   const [x, setX] = useState(null);
   const [comment, setComment] = useState("");
@@ -107,25 +140,6 @@ export default function Detail({
     () => sourceParts.filter((part, index) => index % 2 === 0 && part !== ""),
     [sourceParts],
   );
-  const body = useMemo(() => highlight(r.text, t.quotes), [r.text, t.quotes]);
-  const tracedBody = () => {
-    let passageIndex = 0;
-    return sourceParts.map((part, partIndex) => {
-      if (partIndex % 2 || !part) return part;
-      const index = passageIndex++;
-      const hit = trace[0];
-      if (hit?.index !== index) return part;
-      const start = hit.offset;
-      const end = start + hit.quote.length;
-      return (
-        <React.Fragment key={index}>
-          {part.slice(0, start)}
-          <mark data-study-source-match>{part.slice(start, end)}</mark>
-          {part.slice(end)}
-        </React.Fragment>
-      );
-    });
-  };
 
   useEffect(() => {
     if (!trace.length || view !== "case" || sourceTab !== "original") return;
@@ -158,31 +172,48 @@ export default function Detail({
     return best?.quote;
   }
   const { active, trace: traceSentence } = useSummaryTrace(locate);
-  const summaryTexts = {
-    de: (s?.summary_de ?? "").split(/\n+/).filter(Boolean),
-    fr: (s?.summary_fr ?? "").split(/\n+/).filter(Boolean),
-  };
-  const selectExcerpt = () => {
-    const selection = window.getSelection();
-    if (
-      selection?.anchorNode &&
-      selection.focusNode &&
-      sourceReader.current?.contains(selection.anchorNode) &&
-      sourceReader.current.contains(selection.focusNode)
-    ) {
-      setExcerpt(selection.toString().trim());
-    }
-  };
-  const append = (lang) => {
-    if (!excerpt || !s) return;
-    const add = (value) => [value.trim(), excerpt].filter(Boolean).join("\n\n");
-    if (lang === "de") setDe(add);
-    else setFr(add);
-    setLayout(lang);
-    setEdit(true);
-    setExcerpt("");
-    setView("notebook");
-    notify("Excerpt added to the editor. Save to update the draft.");
+  const summaryTexts = useMemo(
+    () => ({
+      de: (s?.summary_de ?? "").split(/\n+/).filter(Boolean),
+      fr: (s?.summary_fr ?? "").split(/\n+/).filter(Boolean),
+    }),
+    [s?.summary_de, s?.summary_fr],
+  );
+  const covered = useMemo(
+    () => coveredSourcePassages(paragraphs, r.language || "und", summaryTexts),
+    [paragraphs, r.language, summaryTexts],
+  );
+  const sourceHighlight = useStudyHighlight({
+    texts: summaryTexts,
+    layout,
+    sourceLanguage: r.language || "und",
+    showSource: () => {
+      setView("case");
+      setSourceTab("original");
+    },
+    showSummary: () => {
+      setView("notebook");
+      setTrace([]);
+    },
+    message: setTraceMessage,
+  });
+  const sourceBody = () => {
+    const coveredExcerpts = new Set([...covered.map(({ quote }) => quote)]);
+    let passageIndex = 0;
+    return sourceParts.map((part, partIndex) => {
+      if (partIndex % 2 || !part) return part;
+      const index = passageIndex++;
+      const excerpts = [...sourceHighlight.selected, ...trace, ...covered].filter(
+        (item) => item.index === index,
+      );
+      return (
+        <span key={partIndex} data-study-source={index}>
+          {excerpts.length
+            ? markPassages(part, excerpts, trace[0], coveredExcerpts)
+            : highlight(part, t.quotes)}
+        </span>
+      );
+    });
   };
   const summarise = async () => {
     setBusy("sum");
@@ -210,6 +241,8 @@ export default function Detail({
       setComment("");
       await load();
       loadX();
+      void queryClient.invalidateQueries({ queryKey: ["judgment-users", path] });
+      void queryClient.invalidateQueries({ queryKey: ["dashboard-activity"] });
       notify(approve ? "Approved – now used as a style example" : "Saved");
     } catch (e) {
       notify(e.message);
@@ -222,6 +255,8 @@ export default function Detail({
       await api.put(`/api/triage/${path}`, { tier: ovTier || null, note: ovNote, user: getUser() });
       await load();
       loadX();
+      void queryClient.invalidateQueries({ queryKey: ["judgment-users", path] });
+      void queryClient.invalidateQueries({ queryKey: ["dashboard-activity"] });
       notify("Tier saved – it will guide future scoring");
     } catch (e) {
       notify(e.message);
@@ -285,6 +320,7 @@ export default function Detail({
         onViewChange={setView}
         status={<p role="status">{traceMessage}</p>}
         originalUrl={r.url}
+        sourceActions={<HighlightControls highlight={sourceHighlight} available={hasText} />}
         source={
           <article className="mx-auto max-w-2xl px-6 py-7 md:px-8 md:py-9">
             <Link
@@ -427,7 +463,7 @@ export default function Detail({
                   <h3>Original ruling {r.language ? `(${r.language.toUpperCase()})` : ""}</h3>
                   <p className="faint">
                     {hasText
-                      ? "Select text to propose an excerpt for a draft. Quoted passages are highlighted."
+                      ? "Click text to look for related wording in the summary."
                       : "This judgment was imported from the triage export. Its full text is unavailable locally."}
                   </p>
                   {trace.length > 0 && (
@@ -441,23 +477,6 @@ export default function Detail({
                       Clear matches
                     </button>
                   )}
-                  {excerpt && s && (
-                    <div className="inset mt-3">
-                      <p className="faint">Selected excerpt</p>
-                      <blockquote className="quote">{excerpt}</blockquote>
-                      <div className="row">
-                        <button className="btn sm" onClick={() => append("de")}>
-                          Add to DE editor
-                        </button>
-                        <button className="btn sm" onClick={() => append("fr")}>
-                          Add to FR editor
-                        </button>
-                        <button className="btn sm" onClick={() => setExcerpt("")}>
-                          Discard
-                        </button>
-                      </div>
-                    </div>
-                  )}
                   {hasText && (
                     <div
                       ref={sourceReader}
@@ -467,12 +486,17 @@ export default function Detail({
                       translate="no"
                       tabIndex={0}
                       aria-label="Full judgment"
-                      onPointerUp={selectExcerpt}
+                      onPointerUp={(event) =>
+                        sourceHighlight.capture(event.currentTarget, {
+                          x: event.clientX,
+                          y: event.clientY,
+                        })
+                      }
                       onKeyUp={(e) => {
-                        if (e.shiftKey) selectExcerpt();
+                        if (e.shiftKey) sourceHighlight.capture(e.currentTarget);
                       }}
                     >
-                      {trace.length ? tracedBody() : body}
+                      {sourceBody()}
                     </div>
                   )}
                 </section>
@@ -499,6 +523,7 @@ export default function Detail({
                 : undefined
             }
           >
+            <HighlightResults highlight={sourceHighlight} />
             {!s && !busy && (
               <div className="empty">
                 No summary yet.
@@ -535,13 +560,15 @@ export default function Detail({
                             key={index}
                             text={paragraph}
                             lang={language}
-                            activeSentence={active[language]}
-                            onTrace={
-                              hasText
-                                ? (sentence, language) =>
-                                    traceSentence(sentence, language, summaryTexts)
-                                : undefined
+                            activeSentence={
+                              sourceHighlight.context
+                                ? sourceHighlight.context[language]
+                                : active[language]
                             }
+                            onTrace={(sentence, language) => {
+                              sourceHighlight.clearContext();
+                              traceSentence(sentence, language, summaryTexts);
+                            }}
                           />
                         ))}
                       </div>

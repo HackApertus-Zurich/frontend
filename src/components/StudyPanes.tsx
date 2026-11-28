@@ -12,12 +12,14 @@ export function StudyPanes({
   summary,
   status,
   originalUrl,
+  sourceActions,
 }: {
   view: StudyPane;
   onViewChange: (value: StudyPane) => void;
   source?: ReactNode;
   summary?: ReactNode;
   status?: ReactNode;
+  sourceActions?: ReactNode;
   originalUrl?: string | null | undefined;
 }) {
   return (
@@ -53,6 +55,7 @@ export function StudyPanes({
               </a>
             )}
           </header>
+          {sourceActions && <div className="px-5 pt-2">{sourceActions}</div>}
           {source}
         </section>
         <section

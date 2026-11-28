@@ -45,7 +45,10 @@ export function Toolbar() {
   const [intakeError, setIntakeError] = useState("");
   return (
     <header className="app-header">
-      <Link to="/" className="relative w-fit self-center pr-6 text-2xl font-bold tracking-tight">
+      <Link
+        to="/"
+        className="relative w-fit self-center pr-6 text-[1.7rem] leading-8 font-bold tracking-tight"
+      >
         iudicatum
         <span className="text-accent" aria-hidden="true">
           .
@@ -55,7 +58,7 @@ export function Toolbar() {
           alt="Suva"
           width={374}
           height={150}
-          className="pointer-events-none absolute -bottom-3.5 right-0 w-14 -rotate-12"
+          className="pointer-events-none absolute -bottom-3.5 right-0 w-16 -rotate-12"
           style={{ filter: "url(#suva-wordmark-transparency)" }}
         />
         <svg aria-hidden="true" width="0" height="0" className="absolute">

@@ -15,6 +15,7 @@ function actualJudgmentData(url, data) {
             reason: null,
             tier: row.override ? row.tier : null,
             model_tier: null,
+            scoring_signals: null,
             confidence: null,
             edge: false,
           }

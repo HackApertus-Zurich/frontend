@@ -21,6 +21,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { JudgmentUsers } from "@/components/JudgmentUsers";
 import { findHistoricalJudgments } from "@/lib/judgment-search";
 import { useNotebook } from "@/lib/use-notebook";
 import { api, WINDOWS, fmtDate } from "../api.js";
@@ -34,7 +35,8 @@ const COLS = [
   ["publication_date", "Published"],
   ["score", "Score"],
   ["tier", "Relevance"],
-  ["reason", "Reason"],
+  ["reason", "Why this rating"],
+  ["users", "Users"],
   ["summary_status", "Summary"],
 ];
 const TIER_LABELS = { high: "High", moderate: "Moderate", low: "Low" };
@@ -187,8 +189,8 @@ const Row = memo(function Row({ r, onOpen, historical = false, toStudy = false }
         <td className="c-reason">
           <button
             type="button"
-            className="btn sm ruling-toggle"
-            aria-label={`${expanded ? "Collapse" : "Expand"} details for ${r.case_id}`}
+            className="ruling-rating-details"
+            aria-label={`${expanded ? "Collapse" : "Expand"} rating details for ${r.case_id}`}
             aria-expanded={expanded}
             aria-controls={expanded ? detailsId : undefined}
             onClick={(event) => {
@@ -196,8 +198,23 @@ const Row = memo(function Row({ r, onOpen, historical = false, toStudy = false }
               setExpanded((open) => !open);
             }}
           >
-            <ChevronDown size={16} aria-hidden="true" />
+            <span className="ruling-signals">
+              {Object.entries(r.scoring_signals ?? {})
+                .filter(([, value]) => Number.isFinite(value))
+                .map(([label, value]) => (
+                  <span key={label} className="ruling-signal">
+                    <span>{label}</span> <strong>{Math.round(value)}</strong>
+                  </span>
+                ))}
+              {!Object.values(r.scoring_signals ?? {}).some(Number.isFinite) && (
+                <span>{r.reason ? "Explanation" : "Details"}</span>
+              )}
+            </span>
+            <ChevronDown size={15} aria-hidden="true" />
           </button>
+        </td>
+        <td className="c-users">
+          <JudgmentUsers users={r.users} compact />
         </td>
         <td className="c-sum">
           <div className="ruling-status-icons">
@@ -365,7 +382,7 @@ function SearchFilter({ value, search }) {
   );
 }
 
-function referenceRows(notebook, caseId, query, reviewStatus, rankings) {
+function referenceRows(notebook, caseId, query, reviewStatus, rankings, users) {
   const matches =
     query.length >= 2
       ? new Set(findHistoricalJudgments(notebook.cases, query).map((hit) => hit.id))
@@ -404,6 +421,9 @@ function referenceRows(notebook, caseId, query, reviewStatus, rankings) {
         tier: ranking?.tier,
         reason: ranking?.reason,
         override: ranking?.override,
+        topics: ranking?.topics,
+        scoring_signals: ranking?.scoring_signals,
+        users: users ? (users[judgment.id] ?? ranking?.users ?? []) : ranking?.users,
         personal_status: personalStatus,
         _q: searchText,
       },
@@ -512,6 +532,11 @@ export default function Triage({
     queryFn: ({ signal }) => api.get("/api/rulings", signal),
     enabled: historical,
   });
+  const { data: referenceUsers } = useQuery({
+    queryKey: ["reference-judgment-users"],
+    queryFn: ({ signal }) => api.get("/api/reference/judgment-users", signal),
+    enabled: historical,
+  });
   const attentionActivity = useQuery({
     queryKey: ["dashboard-activity"],
     queryFn: ({ signal }) => api.get("/api/dashboard/activity", signal),
@@ -525,6 +550,7 @@ export default function Triage({
           query.trim(),
           historicalStatus,
           new Map((rankings ?? []).map((row) => [row.case_id, row])),
+          referenceUsers,
         )
       : null
     : attention && !attentionActivity.data
@@ -1010,14 +1036,18 @@ export default function Triage({
                     className={sort[0] === k ? "sorted" : ""}
                     aria-sort={sort[0] === k ? (sort[1] > 0 ? "ascending" : "descending") : "none"}
                   >
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setSort([k, sort[0] === k ? -sort[1] : k === "score" ? -1 : 1])
-                      }
-                    >
-                      {l} {sort[0] === k ? (sort[1] > 0 ? "▲" : "▼") : ""}
-                    </button>
+                    {k === "users" || k === "reason" ? (
+                      l
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setSort([k, sort[0] === k ? -sort[1] : k === "score" ? -1 : 1])
+                        }
+                      >
+                        {l} {sort[0] === k ? (sort[1] > 0 ? "▲" : "▼") : ""}
+                      </button>
+                    )}
                   </th>
                 ))}
               </tr>

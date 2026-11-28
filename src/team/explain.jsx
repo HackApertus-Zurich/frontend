@@ -1,3 +1,5 @@
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { JudgmentUserList } from "@/components/JudgmentUsers";
 import React, { useState } from "react";
 import { studyLink, api, fmtTs, useReviewer, TIER_LABEL } from "./api.js";
 
@@ -143,11 +145,19 @@ export function ScoreExplain({ x, score, signals, prefilterPass }) {
 export function ReviewPanel({ path, review, tier, onDone, notify }) {
   const [comment, setComment] = useState("");
   const user = useReviewer();
+  const client = useQueryClient();
+  const users = useQuery({
+    queryKey: ["judgment-users", path],
+    queryFn: ({ signal }) => api.get(`/api/judgment-users/${path}`, signal),
+  });
   const send = async (verdict) => {
     try {
       await api.post(`/api/review/${path}`, { user, verdict, comment, tier });
       setComment("");
       notify(verdict === "agree" ? "Confirmed" : "Objection recorded");
+      void client.invalidateQueries({ queryKey: ["judgment-users", path] });
+      void client.invalidateQueries({ queryKey: ["ranked-rulings"] });
+      void client.invalidateQueries({ queryKey: ["dashboard-activity"] });
       onDone();
     } catch (e) {
       notify(e.message);
@@ -164,7 +174,17 @@ export function ReviewPanel({ path, review, tier, onDone, notify }) {
         A second lawyer checks the tier and summary independently. Only two people agreeing counts
         as double-checked.
       </div>
-      {people.length > 0 && <div className="faint">Confirmed by: {people.join(", ")}</div>}
+      {users.data?.length ? (
+        <JudgmentUserList users={users.data} />
+      ) : (
+        <p className="faint" role="status">
+          {users.isPending
+            ? "Loading user activity…"
+            : users.isError
+              ? "User activity unavailable."
+              : "No user activity recorded."}
+        </p>
+      )}
       {review?.disagree?.length > 0 && (
         <div className="faint neg">Objection by: {review.disagree.join(", ")}</div>
       )}

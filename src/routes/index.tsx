@@ -1,7 +1,15 @@
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowUpRight, ChevronLeft, ChevronRight } from "lucide-react";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
+import { JudgmentUsers, type JudgmentUser } from "@/components/JudgmentUsers";
 import { Button } from "@/components/ui/button";
 import { useNotebook, type NotebookActivity } from "@/lib/use-notebook";
 import { pageHead } from "@/lib/page-head";
@@ -16,22 +24,21 @@ type PlatformEvent = {
   job: string | null;
 };
 
-type PublishedJudgment = {
+type OpenedJudgment = {
   case_id: string;
-  publication_date: string | null;
+  dataset: "web" | "reference";
+  users?: JudgmentUser[];
   title: string | null;
 };
 
 type RankedJudgment = {
   case_id: string;
   publication_date: string | null;
-  subject: string | null;
-  legal_field: string | null;
 };
 
 type DashboardActivity = {
   published_days?: Record<string, number>;
-  latest?: PublishedJudgment[];
+  latest?: OpenedJudgment[];
   today: string;
   new_days: number;
   new_count: number;
@@ -40,6 +47,8 @@ type DashboardActivity = {
 };
 
 const eventLabels: Record<string, string> = {
+  judgment_read: "Judgment viewed",
+  reference_summary_edit: "Reference summary edited",
   ruling_added: "Judgment added",
   ruling_updated: "Judgment updated",
   ruling_scored: "Relevance scored",
@@ -65,10 +74,6 @@ const monthFormat = new Intl.DateTimeFormat("en-GB", {
   timeZone: "UTC",
 });
 const dayFormat = new Intl.DateTimeFormat("en-GB", { dateStyle: "full", timeZone: "UTC" });
-const publicationFormat = new Intl.DateTimeFormat("en-GB", {
-  dateStyle: "medium",
-  timeZone: "UTC",
-});
 const timeFormat = new Intl.DateTimeFormat("en-GB", {
   dateStyle: "medium",
   timeStyle: "short",
@@ -109,13 +114,8 @@ function Dashboard() {
     if (publication_date)
       rankedPublished[publication_date] = (rankedPublished[publication_date] ?? 0) + 1;
   }
-  const latest =
-    activity.data?.latest ??
-    rulings.data
-      ?.filter((row) => row.publication_date)
-      .sort((a, b) => (b.publication_date ?? "").localeCompare(a.publication_date ?? ""))
-      .slice(0, 5)
-      .map((row) => ({ ...row, title: row.subject || row.legal_field }));
+  const latest = activity.data?.latest;
+  const referenceTitles = new Map(notebook.cases.map((judgment) => [judgment.id, judgment.title]));
   const counts = activity.data?.published_days ?? rankedPublished;
   const coverage = activity.data?.published_days ? "full" : rulings.data ? "ranked" : "unavailable";
 
@@ -157,42 +157,43 @@ function Dashboard() {
             coverage={coverage}
           />
           {coverage === "unavailable" && (
-            <ActivityStatus loading={rulings.isPending} onRetry={() => void rulings.refetch()} />
+            <ActivityStatus loading={activity.isPending} onRetry={() => void activity.refetch()} />
           )}
         </section>
         <section className="output-paper dashboard-panel" aria-labelledby="latest-heading">
           <h2 id="latest-heading" className="text-xl font-semibold">
-            Latest judgments
+            Recently opened judgments
           </h2>
           {latest?.length ? (
             <ol className="mt-2 divide-y divide-border">
-              {latest.map((judgment) => (
-                <li key={judgment.case_id}>
-                  <Link
-                    to="/study"
-                    search={{ dataset: "web", caseId: judgment.case_id }}
-                    className="flex items-center justify-between gap-3 rounded-md py-2.5 hover:bg-muted"
-                  >
-                    <span className="min-w-0">
-                      <span className="block break-words text-sm font-medium">
-                        {judgment.title || judgment.case_id}
-                      </span>
-                      <span className="mt-0.5 flex flex-wrap gap-x-2 text-xs text-muted-foreground">
-                        {judgment.title && <span className="font-mono">{judgment.case_id}</span>}
-                        {judgment.publication_date && (
-                          <time dateTime={judgment.publication_date}>
-                            {publicationFormat.format(new Date(judgment.publication_date))}
-                          </time>
-                        )}
-                      </span>
-                    </span>
-                    <ArrowUpRight aria-hidden="true" className="size-4 shrink-0" />
-                  </Link>
-                </li>
-              ))}
+              {latest.map((judgment) => {
+                const title =
+                  judgment.dataset === "reference"
+                    ? (referenceTitles.get(judgment.case_id) ?? judgment.title)
+                    : judgment.title;
+                return (
+                  <li key={judgment.case_id}>
+                    <Link
+                      to="/study"
+                      search={{ dataset: judgment.dataset, caseId: judgment.case_id }}
+                      className="flex min-w-0 items-center gap-2 py-2 text-sm hover:underline"
+                    >
+                      <span className="shrink-0 font-mono text-xs">{judgment.case_id}</span>
+                      {title && (
+                        <span className="min-w-0 truncate font-medium" title={title}>
+                          {title}
+                        </span>
+                      )}
+                    </Link>
+                    <div className="pb-2">
+                      <JudgmentUsers users={judgment.users} />
+                    </div>
+                  </li>
+                );
+              })}
             </ol>
           ) : latest ? (
-            <p className="mt-3 text-sm text-muted-foreground">No published judgments available.</p>
+            <p className="mt-3 text-sm text-muted-foreground">No opened judgments recorded yet.</p>
           ) : (
             <ActivityStatus loading={rulings.isPending} onRetry={() => void rulings.refetch()} />
           )}
@@ -205,9 +206,7 @@ function Dashboard() {
           <ArrowUpRight className="size-6 shrink-0" aria-hidden="true" />
         </Link>
         <section className="output-paper dashboard-panel" aria-labelledby="activity-heading">
-          <h2 id="activity-heading" className="text-base font-semibold">
-            Recent activity
-          </h2>
+          <ActivityDialog local={notebook.activity} />
           {!activity.data && (
             <ActivityStatus loading={activity.isPending} onRetry={() => void activity.refetch()} />
           )}
@@ -377,17 +376,20 @@ function ArrivalCalendar({
   );
 }
 
-function RecentActivity({
-  server,
-  local,
-  loaded,
-}: {
-  server: PlatformEvent[];
-  local: NotebookActivity[];
-  loaded: boolean;
-}) {
-  const [expanded, setExpanded] = useState(false);
-  const entries = [
+type ActivityPage = { events: PlatformEvent[]; next_before: number | null };
+
+function activityPage(
+  before: number | null,
+  limit: number,
+  signal?: AbortSignal,
+): Promise<ActivityPage> {
+  const search = new URLSearchParams({ limit: String(limit) });
+  if (before !== null) search.set("before", String(before));
+  return api.get(`/api/activity?${search}`, signal);
+}
+
+function activityEntries(server: PlatformEvent[], local: NotebookActivity[]) {
+  return [
     ...server.map((event) => ({
       key: `team-${event.id}`,
       when: new Date(event.ts),
@@ -405,33 +407,166 @@ function RecentActivity({
       context: "On this device",
     })),
   ].sort((a, b) => b.when.getTime() - a.when.getTime());
+}
+
+function ActivityRows({ entries }: { entries: ReturnType<typeof activityEntries> }) {
+  return (
+    <ol className="mt-3 divide-y divide-border">
+      {entries.map((event) => (
+        <li
+          key={event.key}
+          className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5 py-2 text-xs"
+        >
+          <span className="font-medium first-letter:uppercase">{event.label}</span>
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground">
+            <time dateTime={event.when.toISOString()}>{timeFormat.format(event.when)}</time>
+            {event.caseId && <span className="font-mono">{event.caseId}</span>}
+            {event.context && <span>{event.context}</span>}
+          </div>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+function RecentActivity({
+  server,
+  local,
+  loaded,
+}: {
+  server: PlatformEvent[];
+  local: NotebookActivity[];
+  loaded: boolean;
+}) {
+  const entries = activityEntries(server, local);
+  return entries.length ? (
+    <ActivityRows entries={entries.slice(0, 4)} />
+  ) : (
+    loaded && <p className="mt-3 text-sm text-muted-foreground">No recorded events.</p>
+  );
+}
+
+function csvCell(value: string | undefined | null) {
+  const text = value ?? "";
+  const safe = /^[\s]*[=+@-]|^[\t\r\n]/.test(text) ? "'" + text : text;
+  return '"' + safe.replaceAll('"', '""') + '"';
+}
+
+function ActivityDialog({ local }: { local: NotebookActivity[] }) {
+  const [open, setOpen] = useState(false);
+  const [exporting, setExporting] = useState(false);
+  const [exportError, setExportError] = useState(false);
+  const log = useInfiniteQuery({
+    queryKey: ["activity-log"],
+    initialPageParam: null as number | null,
+    queryFn: ({ pageParam, signal }) => activityPage(pageParam, 60, signal),
+    getNextPageParam: (page) => page.next_before ?? undefined,
+    enabled: open,
+  });
+  const entries = activityEntries(log.data?.pages.flatMap(({ events }) => events) ?? [], local);
+
+  const exportCsv = async () => {
+    setExporting(true);
+    setExportError(false);
+    try {
+      const all: PlatformEvent[] = [];
+      let before: number | null = null;
+      do {
+        const page = await activityPage(before, 250);
+        all.push(...page.events);
+        before = page.next_before;
+      } while (before !== null);
+      const lines = [
+        ["Timestamp (UTC)", "Event", "Case number", "User or device"],
+        ...activityEntries(all, local).map((entry) => [
+          entry.when.toISOString(),
+          entry.label,
+          entry.caseId,
+          entry.context,
+        ]),
+      ];
+      const blob = new Blob(
+        ["\uFEFF", lines.map((line) => line.map(csvCell).join(",")).join("\r\n")],
+        {
+          type: "text/csv;charset=utf-8",
+        },
+      );
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "activity-log.csv";
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch {
+      setExportError(true);
+    } finally {
+      setExporting(false);
+    }
+  };
 
   return (
-    <>
-      {entries.length > 0 ? (
-        <ol className={`mt-3 divide-y divide-border ${expanded ? "max-h-96 overflow-y-auto" : ""}`}>
-          {entries.slice(0, expanded ? entries.length : 4).map((event) => (
-            <li
-              key={event.key}
-              className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5 py-2 text-xs"
+    <Dialog open={open} onOpenChange={setOpen}>
+      <h2 id="activity-heading" className="text-base font-semibold">
+        <DialogTrigger asChild>
+          <button
+            type="button"
+            className="flex w-full cursor-pointer items-center justify-between gap-2 text-left hover:underline"
+          >
+            Recent activity <ArrowUpRight className="size-4" aria-hidden="true" />
+          </button>
+        </DialogTrigger>
+      </h2>
+      <DialogContent className="flex max-h-[85dvh] w-[calc(100%-2rem)] max-w-2xl flex-col rounded-2xl">
+        <DialogTitle>Activity log</DialogTitle>
+        <DialogDescription>Platform events and personal activity on this device.</DialogDescription>
+        <div className="flex min-h-0 flex-col overflow-y-auto">
+          {log.isPending && (
+            <p role="status" className="text-sm">
+              Loading activity…
+            </p>
+          )}
+          {log.isError && (
+            <p role="alert" className="text-sm">
+              Some platform activity could not be loaded.
+            </p>
+          )}
+          {entries.length > 0 && <ActivityRows entries={entries} />}
+          {log.isSuccess && entries.length === 0 && <p className="text-sm">No recorded events.</p>}
+          {log.hasNextPage && (
+            <Button
+              size="sm"
+              variant="outline"
+              className="mt-2 self-start"
+              disabled={log.isFetchingNextPage}
+              onClick={() => void log.fetchNextPage()}
             >
-              <span className="font-medium first-letter:uppercase">{event.label}</span>
-              <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground">
-                <time dateTime={event.when.toISOString()}>{timeFormat.format(event.when)}</time>
-                {event.caseId && <span className="font-mono">{event.caseId}</span>}
-                {event.context && <span>{event.context}</span>}
-              </div>
-            </li>
-          ))}
-        </ol>
-      ) : (
-        loaded && <p className="mt-3 text-sm text-muted-foreground">No recorded events.</p>
-      )}
-      {entries.length > 4 && (
-        <Button variant="outline" size="sm" className="mt-3" onClick={() => setExpanded(!expanded)}>
-          {expanded ? "Show fewer events" : "Show more events"}
-        </Button>
-      )}
-    </>
+              {log.isFetchingNextPage ? "Loading…" : "Load older events"}
+            </Button>
+          )}
+          {log.isError && !log.hasNextPage && (
+            <Button
+              size="sm"
+              variant="outline"
+              className="mt-2 self-start"
+              onClick={() => void log.refetch()}
+            >
+              Retry
+            </Button>
+          )}
+        </div>
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          {exportError && (
+            <p role="alert" className="text-sm">
+              Could not export the complete log.
+            </p>
+          )}
+          <Button size="sm" disabled={exporting} onClick={() => void exportCsv()}>
+            {exporting ? "Exporting…" : "Download CSV for Excel"}
+          </Button>
+        </div>
+      </DialogContent>
+    </Dialog>
   );
 }

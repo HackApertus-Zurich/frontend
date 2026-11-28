@@ -109,6 +109,7 @@ export function NotebookPane({
   update,
   onSource,
   onEvidence,
+  relatedContext,
   onTrace,
   children,
 }: {
@@ -120,6 +121,7 @@ export function NotebookPane({
   setLayout: (layout: SummaryLayout) => void;
   children?: ReactNode;
   update: (s: CaseState) => void;
+  relatedContext?: Partial<Record<Lang, string>> | null;
   onEvidence?: (evidence: Passage[]) => void;
   onTrace?: ((sentence: string, lang: Lang) => string | undefined) | undefined;
   onSource: (id: string) => void;
@@ -222,7 +224,7 @@ export function NotebookPane({
                     <TracedSummaryParagraph
                       text={p}
                       lang={textLang}
-                      activeSentence={active[textLang]}
+                      activeSentence={relatedContext ? relatedContext[textLang] : active[textLang]}
                       onTrace={
                         onTrace
                           ? (sentence, language) => trace(sentence, language, draftTexts)
@@ -332,7 +334,7 @@ export function NotebookPane({
                   key={index}
                   text={paragraph}
                   lang={textLang}
-                  activeSentence={active[textLang]}
+                  activeSentence={relatedContext ? relatedContext[textLang] : active[textLang]}
                   onTrace={
                     onTrace
                       ? (sentence, language) => trace(sentence, language, c.summaries)

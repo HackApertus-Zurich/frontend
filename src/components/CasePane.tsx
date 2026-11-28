@@ -17,14 +17,16 @@ export function CasePane({
   sourceTab,
   onSourceTabChange,
   passages = [],
-  onExcerpt,
+  onSourceCapture,
+  coveredExcerpts,
 }: {
   c: CaseRecord;
   sourceTab: StudySourceTab;
   onSourceTabChange: (tab: StudySourceTab) => void;
   highlight: { id: string; n: number } | null;
   passages?: Passage[];
-  onExcerpt?: (text: string, passages: Passage[]) => void;
+  coveredExcerpts?: ReadonlySet<string>;
+  onSourceCapture?: (element: HTMLElement, point?: { x: number; y: number }) => void;
 }) {
   const [result, setResult] = useState<{ id: string; ruling: RulingScore | null }>();
   const caseId = c.id;
@@ -51,34 +53,6 @@ export function CasePane({
   const loading = result?.id !== caseId;
   const ruling = loading ? null : result.ruling;
 
-  const readSelection = (container: HTMLElement) => {
-    const selection = window.getSelection();
-    const text = selection?.toString().trim();
-    const paragraph = (node: Node | null | undefined) =>
-      (node instanceof Element ? node : node?.parentElement)?.closest<HTMLElement>(
-        "[data-passage]",
-      );
-    const start = paragraph(selection?.anchorNode);
-    const end = paragraph(selection?.focusNode);
-    if (
-      !text ||
-      text.length < 4 ||
-      !start ||
-      !end ||
-      !container.contains(start) ||
-      !container.contains(end)
-    )
-      return;
-    const first = Math.min(Number(start.dataset["passage"]), Number(end.dataset["passage"]));
-    const last = Math.max(Number(start.dataset["passage"]), Number(end.dataset["passage"]));
-    onExcerpt?.(
-      text,
-      Array.from({ length: last - first + 1 }, (_, i) =>
-        first === last ? { index: first, quote: text } : { index: first + i },
-      ),
-    );
-    selection?.removeAllRanges();
-  };
   return (
     <article className="mx-auto max-w-2xl px-6 py-7 md:px-8 md:py-9">
       <p className="font-mono text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground">
@@ -134,14 +108,13 @@ export function CasePane({
             {c.judgment ? (
               <div
                 className="mt-3 space-y-1 font-sans text-[1rem] leading-7"
-                onPointerUp={(event) => readSelection(event.currentTarget)}
+                onPointerUp={(event) =>
+                  onSourceCapture?.(event.currentTarget, { x: event.clientX, y: event.clientY })
+                }
                 onKeyUp={(event) => {
-                  if (event.shiftKey) readSelection(event.currentTarget);
+                  if (event.shiftKey) onSourceCapture?.(event.currentTarget);
                 }}
               >
-                <p className="text-xs text-muted-foreground">
-                  Select text to propose an excerpt for your summary.
-                </p>
                 {c.judgment.map((p, index) => {
                   const ranges = passages
                     .filter((passage) => passage.index === index)
@@ -152,6 +125,7 @@ export function CasePane({
                         : [
                             {
                               from,
+                              covered: Boolean(match.quote && coveredExcerpts?.has(match.quote)),
                               end: Math.min(
                                 p.text.length,
                                 from + (match.quote?.length ?? p.text.length),
@@ -181,6 +155,7 @@ export function CasePane({
                         {p.id}
                       </span>
                       <span
+                        data-study-source={index}
                         className={
                           p.heading ? "whitespace-pre-wrap font-bold" : "whitespace-pre-wrap"
                         }
@@ -190,8 +165,18 @@ export function CasePane({
                         {edges.slice(1).map((end, i) => {
                           const from = edges[i] ?? 0;
                           const text = p.text.slice(from, end);
-                          return ranges.some((range) => from >= range.from && end <= range.end) ? (
-                            <mark key={from} className="rounded bg-yellow-200 text-black">
+                          const matching = ranges.filter(
+                            (range) => from >= range.from && end <= range.end,
+                          );
+                          return matching.length ? (
+                            <mark
+                              key={from}
+                              className={
+                                matching.some(({ covered }) => covered)
+                                  ? "study-covered rounded"
+                                  : "rounded bg-yellow-200 text-black"
+                              }
+                            >
                               {text}
                             </mark>
                           ) : (
