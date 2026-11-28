@@ -192,6 +192,7 @@ export default function Detail({
     [paragraphs, r.language, summaryTexts],
   );
   const sourceHighlight = useStudyHighlight({
+    caseId,
     texts: summaryTexts,
     layout,
     sourceLanguage: r.language || "und",
@@ -553,7 +554,7 @@ export default function Detail({
           </StudySummary>
         }
       />
-      <details className="card mt-5">
+      <details open className="card mt-5">
         <summary className="cursor-pointer font-semibold">Review details</summary>
         <div className="stack mt-4">
           <div className="card stack">

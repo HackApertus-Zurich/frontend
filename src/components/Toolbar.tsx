@@ -58,7 +58,7 @@ export function Toolbar() {
           alt="Suva"
           width={374}
           height={150}
-          className="pointer-events-none absolute -bottom-3.5 right-0 w-16 -rotate-12"
+          className="pointer-events-none absolute -right-[3px] -bottom-[17px] w-16 -rotate-12"
           style={{ filter: "url(#suva-wordmark-transparency)" }}
         />
         <svg aria-hidden="true" width="0" height="0" className="absolute">

@@ -62,7 +62,7 @@ export function HighlightResults({ highlight }: { highlight: Highlight }) {
       role={highlight.result?.error ? "alert" : "status"}
     >
       <h3 className="font-semibold">Highlight check</h3>
-      <p className="mt-1 text-muted-foreground">
+      <p className="mt-1 whitespace-pre-line text-muted-foreground">
         {highlight.checking ? "Apertus is checking the selection…" : highlight.result?.text}
       </p>
     </section>

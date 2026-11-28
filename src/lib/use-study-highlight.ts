@@ -5,6 +5,8 @@ import { matches, segmentSentences, type Passage } from "@/lib/evidence";
 
 type Context = Partial<Record<Lang, string>>;
 export function useStudyHighlight({
+  caseId,
+  dataset = "web",
   texts,
   layout,
   sourceLanguage,
@@ -12,6 +14,8 @@ export function useStudyHighlight({
   showSummary,
   message,
 }: {
+  caseId: string;
+  dataset?: "reference" | "web";
   texts: Record<Lang, string[]>;
   layout: Lang | "both";
   sourceLanguage: string;
@@ -132,6 +136,8 @@ export function useStudyHighlight({
     message("");
     try {
       const response: { verdict: string } = await api.post("/api/summary/highlight-check", {
+        case_id: caseId,
+        dataset,
         excerpts: selected.map(({ quote }) => quote),
         summaries: Object.fromEntries(
           languages.map((language) => [language, texts[language].join("\n\n")]),

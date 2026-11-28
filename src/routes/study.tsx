@@ -215,6 +215,8 @@ function StudyCase({
   const find = (text: string, summaryLanguage = lang, allowLikely = false) =>
     matches(text, source, sourceLanguage !== summaryLanguage, sourceLanguage, allowLikely);
   const highlight = useStudyHighlight({
+    caseId: nb.current.id,
+    dataset: "reference",
     texts: { de: nb.caseState.drafts.de.paragraphs, fr: nb.caseState.drafts.fr.paragraphs },
     layout,
     sourceLanguage,
