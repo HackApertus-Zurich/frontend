@@ -187,6 +187,8 @@ export const uiMessages: Record<string, { de: string; fr: string }> = Object.fro
       ["Dark", "Dunkel", "Sombre"],
       ["System", "System", "Système"],
       ["Background", "Hintergrund", "Arrière-plan"],
+      ["Filters", "Filter", "Filtres"],
+      ["judgments", "Urteile", "arrêts"],
     ] as const
   ).map(([en, de, fr]) => [en, { de, fr }]),
 );
