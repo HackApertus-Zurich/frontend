@@ -10,7 +10,7 @@ import {
   type CaseState,
   type UndoEntry,
 } from "@/lib/notebook";
-import { suggestRevision, type Suggestion } from "@/lib/apertus";
+import { apertusLive, suggestRevision, type Suggestion } from "@/lib/apertus";
 import {
   StudySummary,
   StudySummaryTexts,
@@ -129,6 +129,7 @@ export function NotebookPane({
   const [instruction, setInstruction] = useState("");
   const [pending, setPending] = useState<{ lang: Lang; index: number; s: Suggestion } | null>(null);
   const [loading, setLoading] = useState(false);
+  const [suggestionError, setSuggestionError] = useState(false);
   const [undo, setUndo] = useState<UndoEntry | null>(null);
   const [showRef, setShowRef] = useState(false);
   const lang = layout === "both" ? activeLang : layout;
@@ -164,6 +165,7 @@ export function NotebookPane({
 
   const ask = async () => {
     setLoading(true);
+    setSuggestionError(false);
     try {
       setPending({
         lang,
@@ -171,11 +173,12 @@ export function NotebookPane({
         s: await suggestRevision(
           c,
           lang,
-          sel,
           edits?.[lang][sel] ?? draft.paragraphs[sel] ?? "",
           instruction,
         ),
       });
+    } catch {
+      setSuggestionError(true);
     } finally {
       setLoading(false);
     }
@@ -256,7 +259,7 @@ export function NotebookPane({
                       aria-label="Apertus proposal"
                     >
                       <p className="text-[0.65rem] font-bold uppercase tracking-[0.16em] text-accent">
-                        {pending.s.demo ? "Demo suggestion" : "Apertus suggestion"}
+                        Apertus suggestion
                       </p>
                       <p className="mt-2 font-sans leading-7">{pending.s.text}</p>
                       {pending.s.sources.length > 0 && (
@@ -362,11 +365,16 @@ export function NotebookPane({
         />
         <Button
           onClick={() => void ask()}
-          disabled={loading || awaiting}
+          disabled={loading || awaiting || !apertusLive}
           className="primary-control inline-flex items-center gap-1.5 rounded-full px-4 py-2 font-semibold disabled:opacity-50"
         >
           <Sparkles className="size-4" /> {loading ? "Thinking…" : "Suggest revision"}
         </Button>
+        {(!apertusLive || suggestionError) && (
+          <p className="text-xs text-muted-foreground" role="status">
+            Apertus unavailable
+          </p>
+        )}
         {!edits && undo && undo.lang === lang && (
           <Button
             variant="glass"

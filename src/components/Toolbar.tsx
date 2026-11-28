@@ -30,7 +30,7 @@ import { isJudgmentUrl } from "@/data/historical";
 
 const tabs = [
   { to: "/", name: "Dashboard", icon: LayoutDashboard },
-  { to: "/go", name: "Go", icon: Layers },
+  { to: "/go", name: "On the go", icon: Layers },
   { to: "/list", name: "Triage", icon: List },
   { to: "/study", name: "Summary", icon: BookOpen },
   { to: "/evaluation", name: "Evaluation", icon: ChartNoAxesColumn },
@@ -180,8 +180,8 @@ export function Toolbar() {
               </p>
             )}
             <p className="text-xs text-muted-foreground">
-              New judgments are awaiting processing. {apertusLive ? "Apertus live" : "Demo mode"} ·
-              Saved on this device.
+              New judgments are awaiting processing.{" "}
+              {apertusLive ? "Apertus live" : "Apertus unavailable"} · Saved on this device.
             </p>
           </details>
         </DialogContent>

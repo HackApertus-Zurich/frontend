@@ -144,10 +144,6 @@ function RootComponent() {
         <div className="scene-content">
           <Toolbar />
           <Outlet />
-          <footer className="app-footer">
-            <span>Suva / Case Law Notebook</span>
-            <span>Demo workspace · Saved locally</span>
-          </footer>
         </div>
       </div>
     </QueryClientProvider>

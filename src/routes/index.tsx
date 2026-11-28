@@ -1,198 +1,437 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { ArrowRight, ArrowUpRight, BookOpen, Check, FileText, Sparkles } from "lucide-react";
-import { RelevanceGauge } from "@/components/RelevanceGauge";
+import { ArrowUpRight, ChevronLeft, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { useNotebook } from "@/lib/use-notebook";
+import { useNotebook, type NotebookActivity } from "@/lib/use-notebook";
 import { pageHead } from "@/lib/page-head";
 import { api } from "@/team/api";
 
-type FeaturedJudgment = {
-  case_id: string;
-  title: string | null;
-  decision_date: string | null;
-  score: number;
-  summary_de: string | null;
-  summary_fr: string | null;
-  summary_status: string | null;
+type PlatformEvent = {
+  id: number;
+  ts: string;
+  kind: string;
+  case_id: string | null;
+  user: string | null;
+  job: string | null;
 };
 
+type PublishedJudgment = {
+  case_id: string;
+  publication_date: string | null;
+  title: string | null;
+};
+
+type RankedJudgment = {
+  case_id: string;
+  publication_date: string | null;
+  subject: string | null;
+  legal_field: string | null;
+};
+
+type DashboardActivity = {
+  published_days?: Record<string, number>;
+  latest?: PublishedJudgment[];
+  today: string;
+  new_days: number;
+  new_count: number;
+  attention_ids: string[];
+  events: PlatformEvent[];
+};
+
+const eventLabels: Record<string, string> = {
+  ruling_added: "Judgment added",
+  ruling_updated: "Judgment updated",
+  ruling_scored: "Relevance scored",
+  summary_generated: "Summary generated",
+  summary_edit: "Summary edited",
+  summary_approve: "Summary approved",
+  relevance_override: "Relevance changed",
+  review: "Review submitted",
+  settings: "Settings changed",
+  daily_settings: "Daily update settings changed",
+  marked_read: "Marked as read",
+  saved_to_study: "Saved to study",
+  review_undone: "Review undone",
+  notebook_updated: "Notebook updated",
+  notebook_added: "Judgment added to notebook",
+};
+
+const zurichDay = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Zurich" });
+const weekdays = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+const monthFormat = new Intl.DateTimeFormat("en-GB", {
+  month: "long",
+  year: "numeric",
+  timeZone: "UTC",
+});
+const dayFormat = new Intl.DateTimeFormat("en-GB", { dateStyle: "full", timeZone: "UTC" });
+const publicationFormat = new Intl.DateTimeFormat("en-GB", {
+  dateStyle: "medium",
+  timeZone: "UTC",
+});
+const timeFormat = new Intl.DateTimeFormat("en-GB", {
+  dateStyle: "medium",
+  timeStyle: "short",
+  timeZone: "Europe/Zurich",
+});
+
 export const Route = createFileRoute("/")({
-  head: () =>
-    pageHead(
-      "Dashboard",
-      "Your judgments, review progress and bilingual legal summaries in one workspace.",
-    ),
+  head: () => pageHead("Dashboard", "New judgments, review queues and recent platform activity."),
   component: Dashboard,
 });
+
 function Dashboard() {
-  const nb = useNotebook();
-  const reviewed = nb.caseState.drafts[nb.lang].reviewed;
-  const historical = nb.cases.filter((c) => c.status !== "awaiting");
-  const pending = historical.filter((c) => nb.status(c.id) === "Pending").length;
-  const saved = historical.filter((c) => nb.status(c.id) === "To Study").length;
-  const caseId = nb.current.id;
-  const [response, setResponse] = useState<{ caseId: string; judgment: FeaturedJudgment | null }>();
+  const notebook = useNotebook();
+  const activity = useQuery({
+    queryKey: ["dashboard-activity"],
+    queryFn: ({ signal }): Promise<DashboardActivity> => api.get("/api/dashboard/activity", signal),
+    refetchInterval: 30_000,
+  });
+  const daily = useQuery({
+    queryKey: ["dashboard-daily-imports"],
+    queryFn: ({ signal }): Promise<{ new_count: number; settings: { new_for_days: number } }> =>
+      api.get("/api/daily", signal),
+    enabled: activity.isError && !activity.data,
+    refetchInterval: 30_000,
+  });
+  const rulings = useQuery({
+    queryKey: ["ranked-rulings"],
+    queryFn: ({ signal }): Promise<RankedJudgment[]> => api.get("/api/rulings", signal),
+    refetchInterval: 30_000,
+  });
+  const pending =
+    notebook.ready && rulings.data
+      ? rulings.data.filter((ruling) => notebook.status(ruling.case_id) === "Pending").length
+      : undefined;
 
-  useEffect(() => {
-    const request = new AbortController();
-    const url = `/api/dashboard/featured?case_id=${encodeURIComponent(caseId)}`;
-    api
-      .get(url, request.signal)
-      .then(({ judgment }: { judgment: FeaturedJudgment | null }) => {
-        if (!request.signal.aborted) setResponse({ caseId, judgment });
-      })
-      .catch(() => {
-        if (!request.signal.aborted) setResponse({ caseId, judgment: null });
-      });
-    return () => request.abort();
-  }, [caseId]);
+  const rankedPublished: Record<string, number> = {};
+  for (const { publication_date } of rulings.data ?? []) {
+    if (publication_date)
+      rankedPublished[publication_date] = (rankedPublished[publication_date] ?? 0) + 1;
+  }
+  const latest =
+    activity.data?.latest ??
+    rulings.data
+      ?.filter((row) => row.publication_date)
+      .sort((a, b) => (b.publication_date ?? "").localeCompare(a.publication_date ?? ""))
+      .slice(0, 5)
+      .map((row) => ({ ...row, title: row.subject || row.legal_field }));
+  const counts = activity.data?.published_days ?? rankedPublished;
+  const coverage = activity.data?.published_days ? "full" : rulings.data ? "ranked" : "unavailable";
 
-  const loading = response?.caseId !== caseId;
-  const featured = loading ? null : response.judgment;
-  const shownId = featured?.case_id ?? caseId;
-  const decisionDate = featured ? featured.decision_date : nb.current.decisionDate;
-  const date = decisionDate ? new Date(`${decisionDate}T12:00:00`) : null;
-  const summary = featured
-    ? (nb.lang === "de" ? featured.summary_de : featured.summary_fr)?.split(/\n+/).find(Boolean)
-    : nb.caseState.drafts[nb.lang].paragraphs[0];
   return (
-    <main className="dashboard-grid">
-      <div className="dashboard-input">
-        <section className="input-glass dashboard-source">
-          <div className="flex items-center justify-between gap-3 text-xs">
-            <span>YOUR WORKSPACE</span>
-            <span className="demo-label">Reference data set</span>
-          </div>
-          <h1 className="mt-9 text-4xl font-normal">
-            A clearer
-            <br />
-            perspective.
-          </h1>
-          <div className="mt-8 space-y-3">
-            <Link to="/list" search={{ source: "local" }} className="input-row">
-              <span className="input-icon">
-                <FileText className="size-4" />
-              </span>
-              <span>Reference data set</span>
-              <span className="ml-auto">{nb.cases.length}</span>
-            </Link>
-            <Link to="/study" search={{ dataset: "reference" }} className="input-row">
-              <span className="input-icon">
-                <BookOpen className="size-4" />
-              </span>
-              <span>Current notebook</span>
-              <ArrowUpRight className="ml-auto size-4" />
-            </Link>
-          </div>
-          <div className="mt-5 flex flex-wrap gap-2">
-            <Button asChild variant="ghost" className="rounded-full">
-              <Link to="/evaluation">Evaluation</Link>
-            </Button>
-          </div>
-          <div className="mt-5 flex flex-wrap gap-3 text-xs">
-            <Link to="/list" search={{ source: "local", status: "Pending" }}>
-              {pending} pending reviews
-            </Link>
-            <Link to="/list" search={{ source: "local", status: "To Study" }}>
-              {saved} saved to study
-            </Link>
-          </div>
-          <div className="mt-7 grid grid-cols-[minmax(0,1fr)_auto] items-end gap-3">
-            <div className="min-w-0">
-              <p className="text-[10px] text-muted-foreground">CONTINUE READING</p>
-              <p className="mt-1 font-mono text-xs">{nb.current.id}</p>
-            </div>
-            <Button asChild size="icon" className="round-command">
-              <Link to="/study" search={{ dataset: "reference" }} aria-label="Continue studying">
-                <ArrowRight />
-              </Link>
-            </Button>
-          </div>
-          <p className="mt-7 text-center text-[10px] text-muted-foreground">
-            {nb.savedAt ? "Saved on this device" : "Your personal case notebook"} · DE / FR
-          </p>
-        </section>
-        <Link to="/go" className="dark-discovery">
-          <div>
-            <p className="text-3xl">
-              Find your
-              <br className="sm:hidden" /> next case.
-            </p>
-            <p className="mt-1 text-sm text-inverse-muted">Explore by legal area</p>
-          </div>
-          <span className="mt-5 flex items-center justify-end gap-2 text-xs">
-            Go discover <ArrowUpRight className="size-4" />
-          </span>
+    <main className="dashboard-overview">
+      <h1 className="sr-only">Dashboard</h1>
+      <nav aria-label="Judgment status" className="dashboard-status">
+        <Link to="/list" search={{ source: "team" }}>
+          <strong>{activity.data?.new_count ?? daily.data?.new_count ?? "—"}</strong>
+          <span>New judgments</span>
+          {activity.data ? (
+            <small>Last {activity.data.new_days} days</small>
+          ) : (
+            daily.data && (
+              <small>Daily imports · last {daily.data.settings.new_for_days} days</small>
+            )
+          )}
         </Link>
-      </div>
-      <section className="output-paper dashboard-output" aria-label="Featured judgment">
-        <div className="output-date-strip">
+        <Link to="/go" search={{ dataset: "web" }}>
+          <strong>{pending ?? "—"}</strong>
+          <span>Ready in On the go</span>
+          <small>Web dataset</small>
+        </Link>
+        <Link to="/list" search={{ source: "team", attention: true }}>
+          <strong>{activity.data?.attention_ids.length ?? "—"}</strong>
+          <span>Needs human attention</span>
+          <small>Relevant drafts or disputed cases</small>
+        </Link>
+      </nav>
+
+      <div className="dashboard-panels">
+        <section className="output-paper dashboard-panel" aria-labelledby="arrivals-heading">
+          <h2 id="arrivals-heading" className="text-xl font-semibold">
+            Judgment calendar
+          </h2>
+          <ArrivalCalendar
+            today={activity.data?.today ?? zurichDay.format(new Date())}
+            counts={counts}
+            coverage={coverage}
+          />
+          {coverage === "unavailable" && (
+            <ActivityStatus loading={rulings.isPending} onRetry={() => void rulings.refetch()} />
+          )}
+        </section>
+        <section className="output-paper dashboard-panel" aria-labelledby="latest-heading">
+          <h2 id="latest-heading" className="text-xl font-semibold">
+            Latest judgments
+          </h2>
+          {latest?.length ? (
+            <ol className="mt-2 divide-y divide-border">
+              {latest.map((judgment) => (
+                <li key={judgment.case_id}>
+                  <Link
+                    to="/study"
+                    search={{ dataset: "web", caseId: judgment.case_id }}
+                    className="flex items-center justify-between gap-3 rounded-md py-2.5 hover:bg-muted"
+                  >
+                    <span className="min-w-0">
+                      <span className="block break-words text-sm font-medium">
+                        {judgment.title || judgment.case_id}
+                      </span>
+                      <span className="mt-0.5 flex flex-wrap gap-x-2 text-xs text-muted-foreground">
+                        {judgment.title && <span className="font-mono">{judgment.case_id}</span>}
+                        {judgment.publication_date && (
+                          <time dateTime={judgment.publication_date}>
+                            {publicationFormat.format(new Date(judgment.publication_date))}
+                          </time>
+                        )}
+                      </span>
+                    </span>
+                    <ArrowUpRight aria-hidden="true" className="size-4 shrink-0" />
+                  </Link>
+                </li>
+              ))}
+            </ol>
+          ) : latest ? (
+            <p className="mt-3 text-sm text-muted-foreground">No published judgments available.</p>
+          ) : (
+            <ActivityStatus loading={rulings.isPending} onRetry={() => void rulings.refetch()} />
+          )}
+        </section>
+        <Link to="/go" search={{ dataset: "web" }} className="dark-discovery dashboard-discovery">
           <div>
-            <span className="block text-4xl font-normal">
-              {date ? date.toLocaleDateString("en-GB", { weekday: "short" }) : "New"}
-            </span>
-            <span className="block text-4xl text-muted-foreground">
-              {date ? date.getDate() : "—"}
-            </span>
-            <span className="mt-2 block text-xs text-muted-foreground">
-              {date
-                ? date.toLocaleDateString("en-GB", { month: "long", year: "numeric" })
-                : "Awaiting processing"}
-            </span>
+            <h2 className="text-3xl font-medium tracking-tight">Find your next case</h2>
+            <p className="mt-2 text-sm text-inverse-muted">Swipe through ranked judgments</p>
           </div>
-          <div className="relative z-10 mt-auto">
-            <p className="font-mono text-[10px]">{shownId}</p>
-            <p className="mt-2 text-xs">
-              Federal
-              <br />
-              Supreme Court
-            </p>
-          </div>
-          <div className="mt-12 flex items-center gap-2 text-xs">
-            <Sparkles className="size-5" /> Suva
-          </div>
-        </div>
-        <div className="output-content">
-          <div className="text-right text-[10px] text-muted-foreground">
-            CASE INSIGHT
-            <br />
-            {nb.lang.toUpperCase()} SUMMARY
-          </div>
-          <RelevanceGauge score={featured?.score} loading={loading} />
-          <div className="relative z-10 mt-auto">
-            <h2 className="text-lg font-normal leading-snug">
-              {featured ? (featured.title ?? featured.case_id) : nb.current.title}
-            </h2>
-            <p lang={nb.lang} className="mt-4 line-clamp-4 text-xs leading-5 text-muted-foreground">
-              {summary ||
-                (featured ? "No team summary available in this language." : "Awaiting processing")}
-            </p>
-            <div className="mt-6 flex items-center justify-between gap-2">
-              <span className="text-[10px] text-muted-foreground">
-                <Check className="mr-1 inline size-3" />
-                {featured
-                  ? featured.summary_status === "approved"
-                    ? "Approved"
-                    : featured.summary_status
-                      ? "Draft summary"
-                      : "Scored"
-                  : reviewed
-                    ? "Reviewed"
-                    : "Ready to review"}
-              </span>
-              <Button asChild className="rounded-full px-3 text-xs">
-                <Link
-                  to="/study"
-                  search={featured ? { caseId: featured.case_id } : { dataset: "reference" }}
-                >
-                  Open in Summary <ArrowUpRight />
-                </Link>
-              </Button>
-            </div>
-          </div>
-        </div>
-      </section>
+          <ArrowUpRight className="size-6 shrink-0" aria-hidden="true" />
+        </Link>
+        <section className="output-paper dashboard-panel" aria-labelledby="activity-heading">
+          <h2 id="activity-heading" className="text-base font-semibold">
+            Recent activity
+          </h2>
+          {!activity.data && (
+            <ActivityStatus loading={activity.isPending} onRetry={() => void activity.refetch()} />
+          )}
+          <RecentActivity
+            server={activity.data?.events ?? []}
+            local={notebook.activity}
+            loaded={Boolean(activity.data)}
+          />
+        </section>
+      </div>
     </main>
+  );
+}
+
+function ActivityStatus({ loading, onRetry }: { loading: boolean; onRetry: () => void }) {
+  return (
+    <div className="mt-4 flex items-center gap-3 text-sm text-muted-foreground" role="status">
+      {loading ? "Loading platform activity…" : "Platform activity unavailable."}
+      {!loading && (
+        <Button size="sm" variant="outline" onClick={onRetry}>
+          Retry
+        </Button>
+      )}
+    </div>
+  );
+}
+
+function ArrivalCalendar({
+  today,
+  counts,
+  coverage,
+}: {
+  today: string;
+  counts: Record<string, number>;
+  coverage: "full" | "ranked" | "unavailable";
+}) {
+  const [monthOffset, setMonthOffset] = useState(0);
+  const [selectedDay, setSelectedDay] = useState(today);
+  const todayDate = new Date(today);
+  const year = todayDate.getUTCFullYear();
+  const month = todayDate.getUTCMonth() + monthOffset;
+  const start = new Date(Date.UTC(year, month, 1));
+  const precedingMonth = Object.keys(counts)
+    .map((day) => day.slice(0, 7))
+    .filter((key) => key < start.toISOString().slice(0, 7))
+    .sort()
+    .at(-1);
+  const precedingDate = precedingMonth ? new Date(`${precedingMonth}-01`) : null;
+  const blanks = (start.getUTCDay() + 6) % 7;
+  const days = Array.from(
+    { length: new Date(Date.UTC(year, month + 1, 0)).getUTCDate() },
+    (_, index) => {
+      const date = new Date(Date.UTC(year, month, index + 1));
+      const key = date.toISOString().slice(0, 10);
+      return { date, key, count: counts[key] ?? (coverage === "full" ? 0 : null) };
+    },
+  );
+  const total = days.reduce((sum, day) => sum + (day.count ?? 0), 0);
+  const activeDays = days.filter((day) => (day.count ?? 0) > 0).length;
+  const peak = Math.max(1, ...days.map((day) => day.count ?? 0));
+  const selection = days.find((day) => day.key === selectedDay);
+  const moveMonth = (offset: number) => {
+    setMonthOffset(offset);
+    setSelectedDay(offset === 0 ? today : "");
+  };
+
+  return (
+    <div className="mt-4">
+      <div className="flex items-center justify-between gap-2">
+        <div>
+          <p className="font-medium" aria-live="polite">
+            {monthFormat.format(start)}
+          </p>
+          <p className="text-xs text-muted-foreground">
+            {coverage === "full" &&
+              `${total} on ${activeDays} ${activeDays === 1 ? "day" : "days"}`}
+            {coverage === "ranked" &&
+              `${total} on ${activeDays} ${activeDays === 1 ? "day" : "days"} · ranked judgments only`}
+            {coverage === "unavailable" && "Counts unavailable"}
+          </p>
+        </div>
+        <div className="flex gap-1">
+          <Button
+            size="icon"
+            variant="outline"
+            aria-label="Previous month"
+            onClick={() => moveMonth(monthOffset - 1)}
+          >
+            <ChevronLeft />
+          </Button>
+          <Button
+            size="icon"
+            variant="outline"
+            aria-label="Next month"
+            disabled={monthOffset === 0}
+            onClick={() => moveMonth(monthOffset + 1)}
+          >
+            <ChevronRight />
+          </Button>
+        </div>
+      </div>
+      {precedingDate && precedingDate.getTime() < Date.UTC(year, month - 1, 1) && (
+        <Button
+          size="sm"
+          variant="link"
+          className="mt-1 px-0"
+          onClick={() =>
+            moveMonth(
+              (precedingDate.getUTCFullYear() - year) * 12 +
+                precedingDate.getUTCMonth() -
+                todayDate.getUTCMonth(),
+            )
+          }
+        >
+          Previous month with judgments · {monthFormat.format(precedingDate)}
+        </Button>
+      )}
+      <div className="mt-4 grid grid-cols-7 gap-1 text-center">
+        {weekdays.map((day) => (
+          <span key={day} className="py-1 text-xs text-muted-foreground">
+            {day}
+          </span>
+        ))}
+        {Array.from({ length: blanks }, (_, i) => (
+          <span key={i} aria-hidden="true" />
+        ))}
+        {days.map(({ date, key, count }) => {
+          const shade = count ? Math.ceil(Math.sqrt(count / peak) * 5) : 0;
+          const label = `${dayFormat.format(date)}, ${count === null ? "count unavailable" : `${count} added`}`;
+          return (
+            <button
+              key={key}
+              type="button"
+              className="arrival-day"
+              data-shade={shade}
+              aria-label={label}
+              title={label}
+              aria-current={key === today ? "date" : undefined}
+              aria-pressed={key === selectedDay}
+              onClick={() => setSelectedDay(key)}
+            >
+              {date.getUTCDate()}
+            </button>
+          );
+        })}
+      </div>
+      <div className="mt-4 flex flex-wrap justify-between gap-2 text-xs text-muted-foreground">
+        <p aria-live="polite">
+          {selection
+            ? `${dayFormat.format(selection.date)} · ${selection.count === null ? "Count unavailable" : `${selection.count} added`}`
+            : "Select a day for its count"}
+        </p>
+        <div className="flex items-center gap-1.5" aria-label="Darker means more judgments">
+          <span>Fewer</span>
+          {[0, 1, 2, 3, 4, 5].map((shade) => (
+            <span
+              key={shade}
+              className="arrival-day size-2.5"
+              data-shade={shade}
+              aria-hidden="true"
+            />
+          ))}
+          <span>More</span>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function RecentActivity({
+  server,
+  local,
+  loaded,
+}: {
+  server: PlatformEvent[];
+  local: NotebookActivity[];
+  loaded: boolean;
+}) {
+  const [expanded, setExpanded] = useState(false);
+  const entries = [
+    ...server.map((event) => ({
+      key: `team-${event.id}`,
+      when: new Date(event.ts),
+      label: event.job
+        ? `${event.job === "daily" ? "Daily update" : event.job.replaceAll("_", " ")} ${event.kind.slice(4)}`
+        : (eventLabels[event.kind] ?? event.kind.replaceAll("_", " ")),
+      caseId: event.case_id,
+      context: event.user,
+    })),
+    ...local.map((event, index) => ({
+      key: `local-${event.at}-${index}`,
+      when: new Date(event.at),
+      label: eventLabels[event.kind],
+      caseId: event.caseId,
+      context: "On this device",
+    })),
+  ].sort((a, b) => b.when.getTime() - a.when.getTime());
+
+  return (
+    <>
+      {entries.length > 0 ? (
+        <ol className={`mt-3 divide-y divide-border ${expanded ? "max-h-96 overflow-y-auto" : ""}`}>
+          {entries.slice(0, expanded ? entries.length : 4).map((event) => (
+            <li
+              key={event.key}
+              className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5 py-2 text-xs"
+            >
+              <span className="font-medium first-letter:uppercase">{event.label}</span>
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground">
+                <time dateTime={event.when.toISOString()}>{timeFormat.format(event.when)}</time>
+                {event.caseId && <span className="font-mono">{event.caseId}</span>}
+                {event.context && <span>{event.context}</span>}
+              </div>
+            </li>
+          ))}
+        </ol>
+      ) : (
+        loaded && <p className="mt-3 text-sm text-muted-foreground">No recorded events.</p>
+      )}
+      {entries.length > 4 && (
+        <Button variant="outline" size="sm" className="mt-3" onClick={() => setExpanded(!expanded)}>
+          {expanded ? "Show fewer events" : "Show more events"}
+        </Button>
+      )}
+    </>
   );
 }

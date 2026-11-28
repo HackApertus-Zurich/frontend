@@ -393,7 +393,7 @@ export default function Detail({
                   )}
 
                   <ScoreExplain
-                    x={x}
+                    x={t.score == null ? null : x}
                     score={t.score}
                     signals={scoringSignals}
                     prefilterPass={t.prefilter_pass}

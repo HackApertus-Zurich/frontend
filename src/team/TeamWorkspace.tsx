@@ -30,6 +30,7 @@ export function TeamWorkspace({
   historical = false,
   historicalSort = "relevance",
   historicalStatus = "All",
+  attention = false,
   studyView = "notebook",
   onStudyViewChange,
   sourceTab = "relevance",
@@ -44,6 +45,7 @@ export function TeamWorkspace({
   historical?: boolean;
   historicalSort?: "relevance" | "decision" | "publication";
   historicalStatus?: string;
+  attention?: boolean;
   studyView?: StudyPane;
   onStudyViewChange?: (view: StudyPane) => void;
   sourceTab?: StudySourceTab;
@@ -138,7 +140,14 @@ export function TeamWorkspace({
         <>
           {page === "triage" && (
             <Triage
-              key={JSON.stringify([historical, caseId, query, historicalStatus, historicalSort])}
+              key={JSON.stringify([
+                historical,
+                caseId,
+                query,
+                historicalStatus,
+                historicalSort,
+                attention,
+              ])}
               status={status}
               notify={notify}
               onOpen={openCase}
@@ -146,6 +155,7 @@ export function TeamWorkspace({
               query={query}
               historical={historical}
               historicalStatus={historicalStatus}
+              attention={attention}
               historicalSort={historicalSort}
             />
           )}

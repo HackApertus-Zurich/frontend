@@ -1,3 +1,4 @@
+import { useQuery } from "@tanstack/react-query";
 import React, { memo, useEffect, useId, useMemo, useRef, useState } from "react";
 import {
   Bookmark,
@@ -175,13 +176,7 @@ const Row = memo(function Row({ r, onOpen, historical = false, toStudy = false }
           {r.tier ? (
             <span
               className={`ruling-tier tier-${r.tier}`}
-              title={
-                historical
-                  ? "Based on the reference demo score"
-                  : r.override
-                    ? "Relevance manually changed"
-                    : undefined
-              }
+              title={r.override ? "Relevance manually changed" : undefined}
             >
               {TIER_LABELS[r.tier]}
             </span>
@@ -370,7 +365,7 @@ function SearchFilter({ value, search }) {
   );
 }
 
-function referenceRows(notebook, caseId, query, reviewStatus) {
+function referenceRows(notebook, caseId, query, reviewStatus, rankings) {
   const matches =
     query.length >= 2
       ? new Set(findHistoricalJudgments(notebook.cases, query).map((hit) => hit.id))
@@ -379,13 +374,14 @@ function referenceRows(notebook, caseId, query, reviewStatus) {
   return notebook.cases.flatMap((judgment) => {
     const personalStatus =
       judgment.status === "awaiting" ? "Awaiting processing" : notebook.status(judgment.id);
+    const ranking = rankings.get(judgment.id);
     const searchText = [
       judgment.id,
       judgment.title,
       judgment.sourceTitle,
       ...judgment.summaries.de,
       ...judgment.summaries.fr,
-      judgment.relevance?.explanation,
+      ranking?.reason,
     ]
       .join(" ")
       .toLowerCase();
@@ -398,16 +394,16 @@ function referenceRows(notebook, caseId, query, reviewStatus) {
     )
       return [];
     if (!caseId && reviewStatus !== "All" && personalStatus !== reviewStatus) return [];
-    const score = judgment.relevance?.score;
     return [
       {
         case_id: judgment.id,
         subject: judgment.title,
         decision_date: judgment.decisionDate,
         publication_date: judgment.publicationDate,
-        score,
-        tier: score == null ? null : score >= 64 ? "high" : score >= 45 ? "moderate" : "low",
-        reason: judgment.relevance?.explanation,
+        score: ranking?.score,
+        tier: ranking?.tier,
+        reason: ranking?.reason,
+        override: ranking?.override,
         personal_status: personalStatus,
         _q: searchText,
       },
@@ -424,12 +420,13 @@ export default function Triage({
   historical = false,
   historicalSort,
   historicalStatus = "All",
+  attention = false,
 }) {
   const notebook = useNotebook();
   const navigate = useNavigate();
   const notebookStatus = notebook.status;
   const [win, setWin] = useState(() => {
-    if (historical || query || caseId) return "all";
+    if (historical || query || caseId || attention) return "all";
     try {
       const saved = localStorage.getItem("win");
       return Object.hasOwn(WINDOWS, saved) ? saved : "q2";
@@ -510,11 +507,32 @@ export default function Triage({
     };
   }, [running, win, query]);
 
+  const { data: rankings } = useQuery({
+    queryKey: ["ranked-rulings"],
+    queryFn: ({ signal }) => api.get("/api/rulings", signal),
+    enabled: historical,
+  });
+  const attentionActivity = useQuery({
+    queryKey: ["dashboard-activity"],
+    queryFn: ({ signal }) => api.get("/api/dashboard/activity", signal),
+    enabled: attention,
+  });
   const rows = historical
     ? notebook.ready
-      ? referenceRows(notebook, caseId, query.trim(), historicalStatus)
+      ? referenceRows(
+          notebook,
+          caseId,
+          query.trim(),
+          historicalStatus,
+          new Map((rankings ?? []).map((row) => [row.case_id, row])),
+        )
       : null
-    : remoteRows;
+    : attention && !attentionActivity.data
+      ? null
+      : remoteRows;
+  const displayError =
+    error ||
+    (attention && attentionActivity.isError ? "Could not load the human review queue." : "");
   const openRuling = historical
     ? (id) => {
         notebook.select(id);
@@ -526,16 +544,18 @@ export default function Triage({
     const start = historical || caseId ? w.start : "";
     const end = w.end;
     const terms = textFilters.flatMap((filter) => filter.toLowerCase().split(/\s+/));
+    const attentionIds = attention ? new Set(attentionActivity.data?.attention_ids) : null;
     return (rows || []).filter((row) => {
       const date = row.decision_date || "";
       return (
+        (!attentionIds || attentionIds.has(row.case_id)) &&
         (!start || (date >= start && date <= end)) &&
         (!from || date >= from) &&
         (!to || (date && date <= to)) &&
         terms.every((term) => row._q.includes(term))
       );
     });
-  }, [rows, historical, caseId, w, from, to, textFilters]);
+  }, [rows, historical, caseId, w, from, to, textFilters, attention, attentionActivity.data]);
 
   const topics = useMemo(
     () =>
@@ -657,7 +677,7 @@ export default function Triage({
                     onClick={() => setTier(key)}
                   >
                     <div className="n">
-                      {rows === null && !error ? (
+                      {rows === null && !displayError ? (
                         <Skeleton className="h-7 w-9" />
                       ) : (
                         rowsByFilter[key].length
@@ -856,6 +876,7 @@ export default function Triage({
 
       <div className="card">
         {(caseId ||
+          attention ||
           query ||
           textFilters.length > 0 ||
           topicFilters.length > 0 ||
@@ -872,6 +893,16 @@ export default function Triage({
                     : { source: "team" }
                 }
               />
+            )}
+            {attention && (
+              <Link
+                className="btn sm active"
+                to="/list"
+                search={{ source: "team", caseId: caseId || undefined, q: query || undefined }}
+                aria-label="Clear human attention filter"
+              >
+                Needs human attention <span aria-hidden="true">×</span>
+              </Link>
             )}
             {historical && historicalStatus !== "All" && (
               <Link
@@ -940,10 +971,16 @@ export default function Triage({
               .join("\n")}
           </div>
         )}
-        {error ? (
+        {displayError ? (
           <div className="empty" role="alert">
-            <p>{error}</p>
-            <button className="btn mt-2" onClick={() => load()}>
+            <p>{displayError}</p>
+            <button
+              className="btn mt-2"
+              onClick={() => {
+                if (attention && attentionActivity.isError) void attentionActivity.refetch();
+                if (error) load();
+              }}
+            >
               Retry
             </button>
           </div>
