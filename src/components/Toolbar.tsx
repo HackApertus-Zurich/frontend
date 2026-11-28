@@ -1,11 +1,18 @@
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Ui, useUiLanguage } from "@/lib/ui-language";
-import { Link, useNavigate } from "@tanstack/react-router";
+import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useState } from "react";
 import {
   ArrowUpRight,
   ChartNoAxesColumn,
   LayoutDashboard,
   Layers,
+  Ellipsis,
   BookOpen,
   List,
   Plus,
@@ -38,7 +45,8 @@ const tabs = [
   { to: "/settings", name: "Settings", icon: Settings2 },
 ] as const;
 export function Toolbar() {
-  const { t } = useUiLanguage();
+  const { language, t } = useUiLanguage();
+  const pathname = useRouterState({ select: (state) => state.location.pathname });
   const nb = useNotebook();
   const navigate = useNavigate();
   const [addOpen, setAddOpen] = useState(false);
@@ -49,7 +57,7 @@ export function Toolbar() {
     <header className="app-header">
       <Link
         to="/"
-        className="relative w-fit self-center pr-6 text-[1.7rem] leading-8 font-bold tracking-tight"
+        className="app-wordmark relative w-fit self-center pr-6 text-[1.7rem] leading-8 font-bold tracking-tight"
       >
         iudicatum
         <span className="text-accent" aria-hidden="true">
@@ -88,6 +96,45 @@ export function Toolbar() {
             </Link>
           </Button>
         ))}
+      </nav>
+      <nav aria-label={t("Main navigation")} className="mobile-nav">
+        {tabs.slice(0, 4).map((tab) => (
+          <Link
+            key={tab.to}
+            to={tab.to}
+            search={{}}
+            aria-label={t(tab.name)}
+            activeOptions={{ exact: true, includeSearch: false }}
+            activeProps={{ className: "mobile-nav-active" }}
+            className="mobile-nav-item"
+          >
+            <tab.icon aria-hidden="true" />
+            <span>
+              {t(tab.to === "/study" && language === "de" ? "Summary (short)" : tab.name)}
+            </span>
+          </Link>
+        ))}
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <button
+              type="button"
+              className={`mobile-nav-item ${pathname === "/settings" || pathname === "/evaluation" ? "mobile-nav-active" : ""}`}
+            >
+              <Ellipsis aria-hidden="true" />
+              <span>{t("More")}</span>
+            </button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent side="top" align="end" sideOffset={12} className="mobile-nav-menu">
+            {tabs.slice(4).map((tab) => (
+              <DropdownMenuItem key={tab.to} asChild>
+                <Link to={tab.to} search={{}}>
+                  <tab.icon aria-hidden="true" />
+                  {t(tab.name)}
+                </Link>
+              </DropdownMenuItem>
+            ))}
+          </DropdownMenuContent>
+        </DropdownMenu>
       </nav>
       <div className="header-actions">
         <JudgmentSearch />

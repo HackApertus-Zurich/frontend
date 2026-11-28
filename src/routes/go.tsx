@@ -40,7 +40,7 @@ function Go() {
   const nb = useNotebook();
   const { dataset = "web" } = Route.useSearch();
   const navigate = Route.useNavigate();
-  const start = useRef<number | null>(null);
+  const start = useRef<{ x: number; y: number; id: number } | null>(null);
   const rulings = useQuery({
     queryKey: ["ranked-rulings"],
     queryFn: ({ signal }): Promise<Ruling[]> => api.get("/api/rulings", signal),
@@ -94,7 +94,7 @@ function Go() {
         />
       </div>
       <section
-        className="output-paper mx-auto flex h-[clamp(28rem,75dvh,36rem)] w-full max-w-2xl flex-col px-6 py-7 sm:p-9"
+        className="swipe-review output-paper mx-auto flex h-[clamp(28rem,75dvh,36rem)] w-full max-w-2xl flex-col px-6 py-7 sm:p-9"
         aria-label="Case review"
         tabIndex={0}
         style={{ touchAction: "pan-y" }}
@@ -104,23 +104,42 @@ function Go() {
           event.preventDefault();
           advance(event.key === "ArrowRight");
         }}
-        onPointerDown={(e) => {
-          if (!(e.target as Element).closest("button, a")) start.current = e.clientX;
+        onPointerDown={(event) => {
+          if (
+            !event.isPrimary ||
+            event.button !== 0 ||
+            (event.target as Element).closest("button, a")
+          )
+            return;
+          start.current = { x: event.clientX, y: event.clientY, id: event.pointerId };
+          if (event.pointerType === "touch") event.currentTarget.setPointerCapture(event.pointerId);
         }}
-        onPointerUp={(e) => {
-          if (start.current === null) return;
-          const delta = e.clientX - start.current;
+        onPointerUp={(event) => {
+          const origin = start.current;
+          if (!origin || event.pointerId !== origin.id) return;
           start.current = null;
-          if (Math.abs(delta) > 70) advance(delta > 0);
+          const dx = event.clientX - origin.x;
+          const dy = event.clientY - origin.y;
+          if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.4) advance(dx > 0);
         }}
         onPointerCancel={() => {
           start.current = null;
         }}
       >
-        <div className="flex justify-between text-xs text-muted-foreground">
-          <span role="status">
-            {cases.length - pending.length} / {cases.length} reviewed
-          </span>
+        <div className="swipe-review-progress flex items-center justify-between gap-2 text-xs text-muted-foreground">
+          <div className="swipe-progress-count">
+            <span role="status">
+              {cases.length - pending.length} / {cases.length} <Ui>reviewed</Ui>
+            </span>
+            {cases.length > 0 && (
+              <progress
+                aria-hidden="true"
+                className="swipe-progress-meter"
+                max={cases.length}
+                value={cases.length - pending.length}
+              />
+            )}
+          </div>
           <Button variant="outline" onClick={() => nb.undoReview?.()} disabled={!nb.undoReview}>
             <RotateCcw /> <Ui>{"Undo review"}</Ui>
           </Button>
@@ -140,10 +159,13 @@ function Go() {
           <>
             <div
               key={`${dataset}:${c.id}`}
-              className="my-5 min-h-0 flex-1 overflow-y-auto overscroll-y-contain"
+              className="swipe-review-body my-5 min-h-0 flex-1 overflow-y-auto overscroll-y-contain"
             >
               <div className="grid min-h-full gap-5 sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
-                <aside aria-label="Decision details" className="rounded-2xl bg-muted p-4 sm:p-5">
+                <aside
+                  aria-label="Decision details"
+                  className="swipe-review-meta rounded-2xl bg-muted p-4 sm:p-5"
+                >
                   <span className="inline-block max-w-full break-words rounded-full bg-card px-3 py-1 font-mono text-xs">
                     {c.id}
                   </span>
@@ -193,7 +215,7 @@ function Go() {
                     )}
                   </dl>
                 </aside>
-                <div className="flex min-w-0 flex-col gap-4">
+                <div className="swipe-review-rating flex min-w-0 flex-col gap-4">
                   <div className="grid justify-items-center [&_.relevance-art]:m-0">
                     <RelevanceGauge score={score?.score} loading={rulings.isPending} />
                   </div>
@@ -208,17 +230,20 @@ function Go() {
                 </div>
               </div>
             </div>
-            <div className="flex shrink-0 items-center justify-between gap-2 border-t pt-4">
+            <div className="swipe-review-actions flex shrink-0 items-center justify-between gap-2 border-t pt-4">
               <Button
                 size="icon"
-                className="round-command"
+                className="round-command swipe-read"
                 aria-label="Mark as read"
                 title="Mark as read"
                 onClick={() => advance(false)}
               >
                 <Check />
+                <span className="swipe-action-label">
+                  <Ui>Mark as read</Ui>
+                </span>
               </Button>
-              <Button asChild variant="outline">
+              <Button asChild variant="outline" className="swipe-open">
                 <Link
                   to="/study"
                   search={dataset === "web" ? { dataset, caseId: c.id } : { dataset }}
@@ -231,12 +256,15 @@ function Go() {
               </Button>
               <Button
                 size="icon"
-                className="round-command"
+                className="round-command swipe-save"
                 aria-label="Save to study"
                 title="Save to study"
                 onClick={() => advance(true)}
               >
                 <BookOpen />
+                <span className="swipe-action-label">
+                  <Ui>Save to study</Ui>
+                </span>
               </Button>
             </div>
           </>
@@ -264,7 +292,7 @@ function Go() {
             </div>
           </div>
         )}
-        <div className="mt-7 flex justify-between text-[10px] text-muted-foreground">
+        <div className="swipe-hints mt-7 flex justify-between text-[10px] text-muted-foreground">
           <span>
             <ArrowLeft className="mr-1 inline size-3" />
             <Ui>{"Mark as read"}</Ui>

@@ -155,6 +155,10 @@ export default function Detail({
     const match = sourceReader.current?.querySelector("[data-study-source-match]");
     const pane = match?.closest(".study-pane");
     if (!pane) return;
+    if (matchMedia("(max-width: 767px)").matches) {
+      match.scrollIntoView({ block: "center", behavior: "smooth" });
+      return;
+    }
     const position = match.getBoundingClientRect().top - pane.getBoundingClientRect().top;
     pane.scrollTo({ top: pane.scrollTop + position - pane.clientHeight / 3, behavior: "smooth" });
   }, [trace, view, sourceTab]);

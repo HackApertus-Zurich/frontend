@@ -25,7 +25,7 @@ export function StudyPanes({
 }) {
   return (
     <>
-      <div className="mb-4 flex justify-center md:hidden">
+      <div className="study-pane-switcher flex justify-center md:hidden">
         <Segmented
           label="Pane"
           value={view}
@@ -58,7 +58,7 @@ export function StudyPanes({
               </a>
             )}
           </header>
-          {sourceActions && <div className="px-5 pt-2">{sourceActions}</div>}
+          {sourceActions && <div className="study-source-actions px-5 pt-2">{sourceActions}</div>}
           {source}
         </section>
         <section
