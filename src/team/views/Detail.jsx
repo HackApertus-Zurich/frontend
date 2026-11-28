@@ -1,9 +1,9 @@
 import { useQueryClient } from "@tanstack/react-query";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { Segmented } from "@/components/NotebookPane";
 import { StudySourceTabs } from "@/components/StudySourceTabs";
-import { JudgmentRelevance } from "@/components/RelevanceGauge";
+import { RelevancePanel } from "@/components/RelevancePanel";
+import { scrollToPassage } from "@/lib/relevance-explain";
 import {
   StudySummary,
   StudySummaryHeader,
@@ -17,8 +17,8 @@ import { useStudyHighlight } from "@/lib/use-study-highlight";
 import { StudyPanes } from "@/components/StudyPanes";
 import { coveredSourcePassages, matches } from "@/lib/evidence";
 import { api, fmtDate, getUser } from "../api.js";
-import { Check, Paragraphs, TierChip } from "../components.jsx";
-import { ConfidenceChip, History, ReviewPanel, ScoreExplain } from "../explain.jsx";
+import { Check, Paragraphs } from "../components.jsx";
+import { History, ReviewPanel } from "../explain.jsx";
 import { SkeletonText } from "@/components/ui/skeleton";
 
 function highlight(text, quotes) {
@@ -97,7 +97,6 @@ export default function Detail({
   const [de, setDe] = useState("");
   const [fr, setFr] = useState("");
   const [instruction, setInstruction] = useState("");
-  const [reasonLang, setReasonLang] = useState("de");
   const [ovTier, setOvTier] = useState("");
   const [ovNote, setOvNote] = useState("");
   const [error, setError] = useState("");
@@ -105,6 +104,7 @@ export default function Detail({
   const [traceMessage, setTraceMessage] = useState("");
   const sourceReader = useRef(null);
   const [x, setX] = useState(null);
+  const [pendingPassage, setPendingPassage] = useState(null);
   const [comment, setComment] = useState("");
   const path = caseId.split("/").map(encodeURIComponent).join("/");
 
@@ -129,6 +129,14 @@ export default function Detail({
     load();
     loadX();
   }, [caseId]);
+  useEffect(() => {
+    if (!pendingPassage || sourceTab !== "original") return;
+    const frame = requestAnimationFrame(() => {
+      scrollToPassage(sourceReader.current, pendingPassage);
+      setPendingPassage(null);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [pendingPassage, sourceTab]);
 
   const t = d?.triage || {};
   const s = d?.summary;
@@ -298,20 +306,6 @@ export default function Detail({
       />
     );
   }
-  const f = t.features || {};
-  const scoringSignals = { model: t.llm_score, rules: f.feature_score, sim: f.sim_score };
-  const availableSignals = [
-    ["Model", scoringSignals.model],
-    ["Rules", scoringSignals.rules],
-    ["Similarity", scoringSignals.sim],
-  ].filter(([, value]) => Number.isFinite(value));
-  const scoringContext = [
-    ["Suva is party", f.suva_party == null ? null : f.suva_party ? "Yes" : "No"],
-    ["UVG/UVV articles", f.uvg_articles],
-    ["Chamber", f.chamber],
-    ["Pre-filter", t.prefilter_pass == null ? null : t.prefilter_pass ? "Passed" : "Not passed"],
-  ].filter(([, value]) => value != null && value !== "");
-  const reasonFr = f.reason_fr;
 
   return (
     <>
@@ -347,92 +341,18 @@ export default function Detail({
               onChange={setSourceTab}
               relevance={
                 <>
-                  <JudgmentRelevance
-                    score={t.score}
-                    reason={reasonLang === "fr" && reasonFr ? reasonFr : t.reason}
-                    reasonLanguage={reasonFr ? reasonLang : undefined}
-                    badges={
-                      (tier || (t.prefilter_pass != null && x?.confidence)) && (
-                        <>
-                          {tier && <TierChip tier={tier} override={!!t.override_tier} />}
-                          <ConfidenceChip c={t.prefilter_pass == null ? null : x?.confidence} />
-                        </>
-                      )
+                  <RelevancePanel
+                    triage={t}
+                    explain={x}
+                    sourceLanguage={r.language}
+                    onShowPassage={
+                      hasText
+                        ? (passage) => {
+                            setPendingPassage(passage);
+                            setSourceTab("original");
+                          }
+                        : undefined
                     }
-                    controls={
-                      reasonFr && (
-                        <Segmented
-                          label="Scoring explanation language"
-                          value={reasonLang}
-                          onChange={setReasonLang}
-                          options={[
-                            { v: "de", l: "DE" },
-                            { v: "fr", l: "FR" },
-                          ]}
-                        />
-                      )
-                    }
-                  />
-
-                  <section className="study-relevance-section">
-                    <h3>Scoring signals</h3>
-                    {availableSignals.length > 0 ? (
-                      <dl className="study-relevance-metrics">
-                        {availableSignals.map(([label, value]) => (
-                          <div key={label}>
-                            <dt>{label}</dt>
-                            <dd>{Math.round(value)}</dd>
-                          </div>
-                        ))}
-                      </dl>
-                    ) : (
-                      <p className="mt-2 text-sm text-muted-foreground">
-                        No individual scoring signals were recorded.
-                      </p>
-                    )}
-                    {scoringContext.length > 0 && (
-                      <dl className="study-relevance-context">
-                        {scoringContext.map(([label, value]) => (
-                          <div key={label}>
-                            <dt>{label}</dt>
-                            <dd>{value}</dd>
-                          </div>
-                        ))}
-                      </dl>
-                    )}
-                    {t.topics?.length > 0 && (
-                      <ul aria-label="Topics" className="study-relevance-topics">
-                        {t.topics.map((topic) => (
-                          <li key={topic}>{topic}</li>
-                        ))}
-                      </ul>
-                    )}
-                  </section>
-
-                  {t.quotes?.length > 0 && (
-                    <section className="study-relevance-section">
-                      <h3>Source passages</h3>
-                      <div className="mt-3 space-y-3">
-                        {t.quotes.map((quote, index) => (
-                          <blockquote
-                            key={index}
-                            className="study-relevance-quote"
-                            lang={r.language}
-                            translate="no"
-                          >
-                            <p>{quote.passage}</p>
-                            {quote.consideration && <footer>§ {quote.consideration}</footer>}
-                          </blockquote>
-                        ))}
-                      </div>
-                    </section>
-                  )}
-
-                  <ScoreExplain
-                    x={t.score == null ? null : x}
-                    score={t.score}
-                    signals={scoringSignals}
-                    prefilterPass={t.prefilter_pass}
                   />
 
                   {d.suva_example && d.suva_example.source === "suva" && (

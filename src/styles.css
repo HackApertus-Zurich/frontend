@@ -1102,3 +1102,380 @@ button.arrival-day {
   padding-inline: 0.2rem;
   font-size: 0.6875rem;
 }
+
+/* Relevance panel: verdict → legal issues → why → passages → how the system decided */
+.rel-panel {
+  display: grid;
+  gap: 1rem;
+  padding: 1.125rem;
+  border: 1px solid var(--glass-border);
+  border-radius: 1rem;
+  background: var(--card);
+}
+.rel-verdict {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 0.75rem;
+}
+.study-pane h2.rel-heading,
+.rel-heading {
+  color: var(--foreground);
+  font-size: 0.9375rem;
+  font-weight: 700;
+  letter-spacing: normal;
+  line-height: 1.4;
+}
+.rel-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+  margin-top: 0.5rem;
+}
+.rel-tier {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  font-size: 0.8125rem;
+  font-weight: 700;
+}
+.rel-badges .rel-tier {
+  padding: 0.2rem 0.6rem;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+}
+.rel-dot {
+  width: 0.45rem;
+  height: 0.45rem;
+  border-radius: 999px;
+  background: currentColor;
+}
+.rel-tier-high {
+  color: #9f401d;
+}
+.rel-tier-moderate {
+  color: #815908;
+}
+.rel-tier-low {
+  color: var(--muted-foreground);
+}
+.rel-pill {
+  padding: 0.2rem 0.6rem;
+  border: 1px solid var(--glass-border);
+  border-radius: 999px;
+  color: var(--muted-foreground);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+.rel-pill-good {
+  border-color: color-mix(in oklch, oklch(0.55 0.12 150) 45%, transparent);
+  color: oklch(0.45 0.12 150);
+}
+.rel-pill-warn {
+  border-color: color-mix(in oklch, var(--destructive) 45%, transparent);
+  color: var(--destructive);
+}
+.rel-block {
+  display: grid;
+  gap: 0.5rem;
+}
+.study-pane .rel-kicker,
+.rel-kicker {
+  color: var(--muted-foreground);
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  line-height: 1.3;
+  text-transform: uppercase;
+}
+.rel-muted {
+  color: var(--muted-foreground);
+  font-size: 0.8125rem;
+}
+.rel-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+/* the legal issues are what a lawyer scans first: make them the most prominent text after the verdict */
+.rel-topics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+.rel-topics li {
+  padding: 0.35rem 0.75rem;
+  border-radius: 0.625rem;
+  background: color-mix(in oklch, var(--chart-orange) 20%, transparent);
+  color: var(--foreground);
+  font-size: 0.9375rem;
+  font-weight: 650;
+  line-height: 1.3;
+}
+.rel-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem 0.875rem;
+}
+.rel-fact {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-size: 0.8125rem;
+}
+.rel-fact-against {
+  color: var(--destructive);
+}
+.rel-reason {
+  color: var(--foreground);
+  font-size: 0.9375rem;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+.rel-lang {
+  display: inline-flex;
+  padding: 0.125rem;
+  border: 1px solid var(--glass-border);
+  border-radius: 999px;
+}
+.rel-lang button {
+  padding: 0.1rem 0.55rem;
+  border-radius: 999px;
+  color: var(--muted-foreground);
+  font-size: 0.6875rem;
+  font-weight: 700;
+}
+.rel-lang button[aria-pressed="true"] {
+  background: var(--foreground);
+  color: var(--background);
+}
+.rel-note {
+  padding: 0.5rem 0.75rem;
+  border-radius: 0.625rem;
+  background: var(--muted);
+  font-size: 0.8125rem;
+  line-height: 1.5;
+}
+.rel-quotes {
+  display: grid;
+  gap: 0.5rem;
+}
+.rel-quotes blockquote {
+  padding: 0.5rem 0.75rem;
+  border-inline-start: 3px solid var(--chart-orange);
+  border-radius: 0 0.5rem 0.5rem 0;
+  background: var(--muted);
+  font-size: 0.875rem;
+  line-height: 1.6;
+}
+.rel-quotes footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.25rem 0.75rem;
+  margin-top: 0.375rem;
+  color: var(--muted-foreground);
+  font-size: 0.75rem;
+}
+.rel-link {
+  color: var(--accent);
+  font-weight: 700;
+}
+.rel-link:hover,
+.rel-link:focus-visible {
+  text-decoration: underline;
+}
+.rel-how {
+  padding-top: 0.875rem;
+  border-top: 1px solid var(--border);
+}
+.rel-how > summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem;
+  cursor: pointer;
+  list-style: none;
+}
+.rel-how > summary::-webkit-details-marker {
+  display: none;
+}
+.rel-how > summary .rel-kicker::before {
+  content: "▸ ";
+}
+.rel-how[open] > summary .rel-kicker::before {
+  content: "▾ ";
+}
+.rel-stages {
+  display: grid;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+}
+.rel-stage {
+  padding: 0.625rem 0.75rem;
+  border: 1px solid var(--glass-border);
+  border-radius: 0.75rem;
+}
+.rel-stage-gate {
+  border-style: dashed;
+}
+.rel-stage-failed {
+  border-color: color-mix(in oklch, var(--destructive) 45%, transparent);
+}
+.rel-stage-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 0.5rem;
+}
+.rel-step {
+  display: inline-grid;
+  place-items: center;
+  width: 1.25rem;
+  height: 1.25rem;
+  border-radius: 999px;
+  background: var(--muted);
+  font-size: 0.6875rem;
+  font-weight: 700;
+}
+.rel-stage-model .rel-step {
+  background: var(--accent);
+  color: var(--accent-foreground);
+}
+.rel-stage-title {
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+.rel-stage-math {
+  margin-inline-start: auto;
+  color: var(--muted-foreground);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+}
+.rel-stage-math b {
+  color: var(--foreground);
+}
+.rel-stage-desc {
+  margin-top: 0.25rem;
+  color: var(--muted-foreground);
+  font-size: 0.75rem;
+  line-height: 1.45;
+}
+.rel-checks {
+  display: grid;
+  gap: 0.4rem;
+  margin-top: 0.5rem;
+}
+.rel-check {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 0.5rem;
+  font-size: 0.8125rem;
+  line-height: 1.4;
+}
+.rel-check-no {
+  color: var(--muted-foreground);
+}
+.rel-check-against {
+  color: var(--destructive);
+}
+.rel-check-body {
+  display: grid;
+  gap: 0.2rem;
+}
+.rel-check-detail {
+  color: var(--muted-foreground);
+  font-size: 0.6875rem;
+}
+.why-icon {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 1.05rem;
+  height: 1.05rem;
+  margin-top: 0.05rem;
+  border-radius: 999px;
+}
+.why-icon-yes {
+  background: color-mix(in oklch, oklch(0.6 0.13 150) 20%, transparent);
+  color: oklch(0.45 0.12 150);
+}
+.why-icon-partial {
+  background: color-mix(in oklch, var(--chart-orange) 22%, transparent);
+  color: oklch(0.5 0.13 60);
+}
+.why-icon-no {
+  background: var(--muted);
+  color: var(--muted-foreground);
+}
+.why-icon-against {
+  background: color-mix(in oklch, var(--destructive) 16%, transparent);
+  color: var(--destructive);
+}
+.why-points {
+  font-size: 0.75rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.why-points-zero {
+  color: var(--muted-foreground);
+  font-weight: 400;
+}
+.why-points-neg {
+  color: var(--destructive);
+}
+.rel-keywords {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+}
+.rel-keywords mark {
+  padding: 0.05rem 0.4rem;
+  border-radius: 0.375rem;
+  background: var(--highlight);
+  color: var(--foreground);
+  font-size: 0.75rem;
+}
+.rel-total {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.25rem 0.75rem;
+  margin-top: 0.5rem;
+  padding: 0.5rem 0.75rem;
+  border-radius: 0.75rem;
+  background: var(--muted);
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+}
+.rel-conf {
+  margin-top: 0.625rem;
+  font-size: 0.75rem;
+  line-height: 1.5;
+}
+.rel-edge {
+  margin-top: 0.375rem;
+  padding: 0.375rem 0.625rem;
+  border-radius: 0.5rem;
+  background: color-mix(in oklch, var(--destructive) 10%, transparent);
+  color: var(--destructive);
+  font-weight: 600;
+}
+.rel-provenance {
+  margin-top: 0.5rem;
+  color: var(--muted-foreground);
+  font-size: 0.6875rem;
+}
+.dark .rel-tier-high {
+  color: oklch(0.75 0.14 45);
+}
+.dark .rel-tier-moderate {
+  color: oklch(0.8 0.12 85);
+}
+.dark .why-icon-yes,
+.dark .rel-pill-good {
+  color: oklch(0.78 0.13 150);
+}

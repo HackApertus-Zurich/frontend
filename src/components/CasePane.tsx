@@ -1,12 +1,13 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { StudySourceTabs, type StudySourceTab } from "@/components/StudySourceTabs";
-import { JudgmentRelevance } from "@/components/RelevanceGauge";
+import { RelevancePanel } from "@/components/RelevancePanel";
+import { scrollToPassage, type Explain, type TriageRow } from "@/lib/relevance-explain";
 import type { CaseRecord } from "@/data/cases";
 
 import type { Passage } from "@/lib/evidence";
 import { api } from "@/team/api.js";
 
-type RulingScore = { case_id: string; score: number | null; reason: string | null };
+type RulingScore = { triage: TriageRow | null; explain: Explain | null; language?: string | null };
 
 const fmt = (d: string) =>
   new Date(d).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
@@ -33,22 +34,46 @@ export function CasePane({
 
   useEffect(() => {
     const request = new AbortController();
-    const query = new URLSearchParams({ case_id: caseId });
-    api
-      .get(`/api/rulings?${query}`, request.signal)
-      .then((rulings: RulingScore[]) => {
-        if (!request.signal.aborted) {
-          setResult({
-            id: caseId,
-            ruling: rulings.find((ruling) => ruling.case_id === caseId) ?? null,
-          });
-        }
-      })
+    // The full ruling record carries the stored signals (topics, quotes, rule features) behind the score;
+    // /api/explain adds the current weights and cutoffs. Unscored or unknown rulings answer 404.
+    const path = caseId.split("/").map(encodeURIComponent).join("/");
+    Promise.all([
+      api.get(`/api/rulings/${path}`, request.signal),
+      api.get(`/api/explain/${path}`, request.signal).catch(() => null),
+    ])
+      .then(
+        ([detail, explain]: [
+          { triage?: TriageRow; ruling?: { language?: string } },
+          Explain | null,
+        ]) => {
+          if (!request.signal.aborted) {
+            setResult({
+              id: caseId,
+              ruling: {
+                triage: detail?.triage ?? null,
+                explain,
+                language: detail?.ruling?.language ?? null,
+              },
+            });
+          }
+        },
+      )
       .catch(() => {
         if (!request.signal.aborted) setResult({ id: caseId, ruling: null });
       });
     return () => request.abort();
   }, [caseId]);
+
+  const judgmentRef = useRef<HTMLDivElement>(null);
+  const [pendingPassage, setPendingPassage] = useState<string | null>(null);
+  useEffect(() => {
+    if (!pendingPassage || sourceTab !== "original") return;
+    const frame = requestAnimationFrame(() => {
+      scrollToPassage(judgmentRef.current, pendingPassage);
+      setPendingPassage(null);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [pendingPassage, sourceTab]);
 
   const loading = result?.id !== caseId;
   const ruling = loading ? null : result.ruling;
@@ -80,7 +105,22 @@ export function CasePane({
         value={sourceTab}
         onChange={onSourceTabChange}
         relevance={
-          <JudgmentRelevance score={ruling?.score} reason={ruling?.reason} loading={loading} />
+          <>
+            <RelevancePanel
+              triage={ruling?.triage}
+              loading={loading}
+              explain={ruling?.explain}
+              sourceLanguage={ruling?.language ?? c.sourceLanguage}
+              onShowPassage={
+                c.judgment
+                  ? (passage) => {
+                      setPendingPassage(passage);
+                      onSourceTabChange("original");
+                    }
+                  : undefined
+              }
+            />
+          </>
         }
         original={
           <section className="pt-3">
@@ -107,6 +147,7 @@ export function CasePane({
             )}
             {c.judgment ? (
               <div
+                ref={judgmentRef}
                 className="mt-3 space-y-1 font-sans text-[1rem] leading-7"
                 onPointerUp={(event) =>
                   onSourceCapture?.(event.currentTarget, { x: event.clientX, y: event.clientY })
