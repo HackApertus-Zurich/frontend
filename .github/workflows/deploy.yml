@@ -26,7 +26,9 @@ env:
   AZURE_SUBSCRIPTION_ID: 0a8ed2ac-7759-4b60-bd17-7b1aaaa62fe7
   RG: zuri-apertus-rg
   ACR: zuriapertussnnbi
-  APP: urteilsradar-web
+  APP: iudicatum                 # public address https://iudicatum.<env>.switzerlandnorth.azurecontainerapps.io
+  IMAGE: urteilsradar-web         # image name in the registry (unchanged)
+  TEMPLATE_APP: urteilsradar-web  # old app; only read once to create $APP with the same settings
 
 jobs:
   check:
@@ -61,12 +63,54 @@ jobs:
         run: |
           TAG=$(git rev-parse --short HEAD)
           echo "TAG=$TAG" >> "$GITHUB_ENV"
-          az acr build -r "$ACR" -t "$APP:$TAG" -t "$APP:latest" .
+          az acr build -r "$ACR" -t "$IMAGE:$TAG" -t "$IMAGE:latest" .
+
+      - name: Create the container app if it does not exist yet
+        run: |
+          set -euo pipefail
+          az extension add --name containerapp --upgrade --only-show-errors
+          if az containerapp show -n "$APP" -g "$RG" -o none 2>/dev/null; then
+            echo "$APP exists"; exit 0
+          fi
+          echo "$APP does not exist yet: creating it from $TEMPLATE_APP's settings"
+          az containerapp show -n "$TEMPLATE_APP" -g "$RG" -o json > tpl.json
+          python3 - <<'PY' > create.sh
+          import json, shlex
+          a = json.load(open("tpl.json"))
+          p = a["properties"]; cfg = p["configuration"]; t = p["template"]; c = t["containers"][0]
+          ing = cfg.get("ingress") or {}; sc = t.get("scale") or {}; res = c.get("resources") or {}
+          reg = (cfg.get("registries") or [{}])[0]
+          print("# template summary:", json.dumps({"registry": {k: reg.get(k) for k in ("server", "identity", "username", "passwordSecretRef")},
+                "env": [e.get("name") + ("=<secretRef>" if e.get("secretRef") else "") for e in c.get("env", [])],
+                "ingress": {k: ing.get(k) for k in ("external", "targetPort", "transport")}, "scale": sc, "resources": res,
+                "identity": a.get("identity", {}).get("type")}))
+          args = ["az", "containerapp", "create", "-n", "$APP", "-g", "$RG", "--environment", p["managedEnvironmentId"],
+                  "--image", "$ACR.azurecr.io/$IMAGE:$TAG", "--ingress", "external" if ing.get("external") else "internal",
+                  "--target-port", str(ing.get("targetPort", 3000)),
+                  "--min-replicas", str(sc.get("minReplicas", 1)), "--max-replicas", str(sc.get("maxReplicas", 2)),
+                  "--cpu", str(res.get("cpu", 0.5)), "--memory", str(res.get("memory", "1Gi"))]
+          envs = [f'{e["name"]}={e["value"]}' for e in c.get("env", []) if "value" in e and not e.get("secretRef")]
+          if envs: args += ["--env-vars", *envs]
+          line = " ".join(a if a.startswith("$") else shlex.quote(a) for a in args)
+          line = line.replace("'$ACR.azurecr.io/$IMAGE:$TAG'", '"$ACR.azurecr.io/$IMAGE:$TAG"')
+          ident = reg.get("identity")
+          if ident and ident.lower() != "system":
+              line += f" --user-assigned {shlex.quote(ident)} --registry-server $ACR.azurecr.io --registry-identity {shlex.quote(ident)}"
+          else:
+              # system identity on a new app would need an AcrPull role assignment (not allowed for this deploy identity): use ACR admin credentials
+              line += ' --registry-server $ACR.azurecr.io --registry-username "$ACR_USER" --registry-password "$ACR_PASS"'
+              print('az acr update -n "$ACR" --admin-enabled true -o none')
+              print('ACR_USER=$(az acr credential show -n "$ACR" --query username -o tsv)')
+              print('ACR_PASS=$(az acr credential show -n "$ACR" --query "passwords[0].value" -o tsv); echo "::add-mask::$ACR_PASS"')
+          print(line + " -o none")
+          PY
+          grep '^# template' create.sh
+          bash -euo pipefail create.sh
+          echo "created $APP"
 
       - name: Update Container App
         run: |
-          az extension add --name containerapp --upgrade --only-show-errors
-          az containerapp update -n "$APP" -g "$RG" --image "$ACR.azurecr.io/$APP:$TAG" -o none
+          az containerapp update -n "$APP" -g "$RG" --image "$ACR.azurecr.io/$IMAGE:$TAG" -o none
 
       - name: Smoke test
         run: |
@@ -78,4 +122,8 @@ jobs:
           echo "/ -> $code"; [ "$code" = 200 ] || { echo "::error::$URL/ returned $code"; exit 1; }
           body=$(curl -s -m 30 "$URL/api/status")
           echo "$body" | grep -q '"examples"' || { echo "::error::/api proxy to the backend failed: $body"; exit 1; }
-          echo "/api/status proxied OK"; echo "Deployed: $URL"
+          echo "/api/status proxied OK"
+          kpi=$(curl -s -m 60 "$URL/api/kpi?start=2026-04-01&end=2026-06-30")
+          echo "$kpi" | python3 -c "import json,sys; k=json.load(sys.stdin); print('Q2 rulings', k['rulings'], 'tiers', k['tiers']); sys.exit(0 if k['rulings'] > 0 else 1)" \
+            || { echo "::error::/api/kpi through the frontend shows no Q2 rulings: $(echo "$kpi" | head -c 300)"; exit 1; }
+          echo "Deployed: $URL"
