@@ -24,9 +24,11 @@ import {
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { JudgmentUsers } from "@/components/JudgmentUsers";
 import { findHistoricalJudgments } from "@/lib/judgment-search";
+import { foundKeywords } from "@/lib/relevance-explain";
+import { keywordOptions, matchesKeywords, SIGNAL_LABELS } from "@/lib/triage-keywords";
 import { useNotebook } from "@/lib/use-notebook";
 import { api, WINDOWS, fmtDate } from "../api.js";
-import { VerifiedBadge } from "../explain.jsx";
+import { RulingDetails } from "./RulingDetails.jsx";
 import { Skeleton, SkeletonTable } from "@/components/ui/skeleton";
 
 const COLS = [
@@ -211,7 +213,7 @@ const Row = memo(function Row({ r, onOpen, historical = false, toStudy = false }
                 .map(([label, value]) => (
                   <span key={label} className="ruling-signal">
                     <span>
-                      <Ui>{label}</Ui>
+                      <Ui>{SIGNAL_LABELS[label] ?? label}</Ui>
                     </span>{" "}
                     <strong>{Math.round(value)}</strong>
                   </span>
@@ -249,69 +251,7 @@ const Row = memo(function Row({ r, onOpen, historical = false, toStudy = false }
       {expanded && (
         <tr id={detailsId} className="ruling-details" onClick={() => onOpen(r.case_id)}>
           <td colSpan={COLS.length}>
-            <div className="ruling-detail-layout">
-              <div className="ruling-detail-section">
-                <h4>
-                  <Ui>{"Relevance explanation"}</Ui>
-                </h4>
-                <p className="reason">{r.reason || "No relevance explanation available."}</p>
-                {r.topics?.length > 0 && (
-                  <div className="ruling-detail-topics">
-                    <h4>
-                      <Ui>{"Topics"}</Ui>
-                    </h4>
-                    <ul className="row">
-                      {r.topics.map((topic) => (
-                        <li key={topic} className="tag">
-                          {topic}
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                )}
-              </div>
-              {!historical && (
-                <div className="ruling-detail-section ruling-detail-assessment">
-                  <h4>
-                    <Ui>{"Assessment details"}</Ui>
-                  </h4>
-                  <dl>
-                    {r.legal_field && (
-                      <div>
-                        <dt>
-                          <Ui>{"Legal area"}</Ui>
-                        </dt>
-                        <dd>{r.legal_field}</dd>
-                      </div>
-                    )}
-                    {r.confidence != null && (
-                      <div>
-                        <dt>
-                          <Ui>{"Score confidence"}</Ui>
-                        </dt>
-                        <dd className="ruling-score">{r.confidence}%</dd>
-                      </div>
-                    )}
-                    <div>
-                      <dt>
-                        <Ui>{"Human review"}</Ui>
-                      </dt>
-                      <dd>
-                        <VerifiedBadge n={r.verified_by} disputed={r.disputed} />
-                      </dd>
-                    </div>
-                  </dl>
-                  {r.edge && r.tier !== "low" && (
-                    <p className="ruling-edge-note">
-                      <strong>
-                        <Ui>{"Edge case."}</Ui>
-                      </strong>{" "}
-                      The score is close to a cutoff or the model and rules disagree.
-                    </p>
-                  )}
-                </div>
-              )}
-            </div>
+            <RulingDetails r={r} />
           </td>
         </tr>
       )}
@@ -423,6 +363,7 @@ function referenceRows(notebook, caseId, query, reviewStatus, rankings, users) {
       ...judgment.summaries.de,
       ...judgment.summaries.fr,
       ranking?.reason,
+      ...foundKeywords(ranking?.top_keywords),
     ]
       .join(" ")
       .toLowerCase();
@@ -446,6 +387,7 @@ function referenceRows(notebook, caseId, query, reviewStatus, rankings, users) {
         reason: ranking?.reason,
         override: ranking?.override,
         topics: ranking?.topics,
+        top_keywords: ranking?.top_keywords,
         scoring_signals: ranking?.scoring_signals,
         users: users ? (users[judgment.id] ?? ranking?.users ?? []) : ranking?.users,
         personal_status: personalStatus,
@@ -486,7 +428,7 @@ export default function Triage({
   const [tier, setTier] = useState("all");
   const [filterInput, setFilterInput] = useState("");
   const [textFilters, setTextFilters] = useState([]);
-  const [topicFilters, setTopicFilters] = useState([]);
+  const [keywordFilters, setKeywordFilters] = useState([]);
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const [sort, setSort] = useState([
@@ -516,7 +458,14 @@ export default function Triage({
         setError("");
         // precompute the search text once per load instead of on every keystroke
         d.forEach((r) => {
-          r._q = [r.case_id, r.reason, r.legal_field, r.subject, ...(r.topics || [])]
+          r._q = [
+            r.case_id,
+            r.reason,
+            r.legal_field,
+            r.subject,
+            ...(r.topics || []),
+            ...foundKeywords(r.top_keywords),
+          ]
             .join(" ")
             .toLowerCase();
         });
@@ -608,17 +557,11 @@ export default function Triage({
     });
   }, [rows, historical, caseId, w, from, to, textFilters, attention, attentionActivity.data]);
 
-  const topics = useMemo(
-    () =>
-      [...new Set(matchingRows.flatMap((row) => row.topics || []))].sort((a, b) =>
-        a.localeCompare(b),
-      ),
-    [matchingRows],
-  );
+  const keywords = useMemo(() => keywordOptions(matchingRows), [matchingRows]);
 
-  function setTopic(topic, selected) {
-    setTopicFilters((filters) =>
-      selected ? [...filters, topic] : filters.filter((filter) => filter !== topic),
+  function setKeyword(keyword, selected) {
+    setKeywordFilters((filters) =>
+      selected ? [...filters, keyword] : filters.filter((filter) => filter !== keyword),
     );
   }
 
@@ -635,9 +578,9 @@ export default function Triage({
       audit: [],
     };
     let labelled = 0;
-    const selectedTopics = new Set(topicFilters);
+    const selectedKeywords = new Set(keywordFilters);
     for (const row of matchingRows) {
-      if (selectedTopics.size && !row.topics?.some((topic) => selectedTopics.has(topic))) continue;
+      if (!matchesKeywords(row, selectedKeywords)) continue;
       groups.all.push(row);
       if (row.tier) groups[row.tier]?.push(row);
       if (row.edge && row.tier !== "low") groups.edge.push(row);
@@ -650,7 +593,7 @@ export default function Triage({
     }
     if (!labelled) groups.audit = []; // the label audit only makes sense in quarters Suva has labelled
     return groups;
-  }, [matchingRows, notebookStatus, topicFilters]);
+  }, [matchingRows, notebookStatus, keywordFilters]);
 
   const view = useMemo(() => {
     const [k, dir] = sort;
@@ -668,7 +611,7 @@ export default function Triage({
   }, [rowsByFilter, tier, sort]);
 
   // render the list in pages of 60 and add more as the user scrolls
-  useEffect(() => setLimit(PAGE), [win, tier, textFilters, topicFilters, sort, from, to]);
+  useEffect(() => setLimit(PAGE), [win, tier, textFilters, keywordFilters, sort, from, to]);
   useEffect(() => {
     const el = more.current;
     if (!el) return;
@@ -815,26 +758,26 @@ export default function Triage({
             <DropdownMenuTrigger asChild>
               <button
                 type="button"
-                className={`btn triage-toolbar-button ${topicFilters.length ? "active" : ""}`}
+                className={`btn triage-toolbar-button ${keywordFilters.length ? "active" : ""}`}
               >
-                <Ui>{"Filter topics"}</Ui> <ChevronDown size={14} aria-hidden="true" />
+                <Ui>{"Filter keywords"}</Ui> <ChevronDown size={14} aria-hidden="true" />
               </button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="start" className="max-h-72 w-72 overflow-y-auto rounded-xl">
-              {topics.length ? (
-                topics.map((topic) => (
+              {keywords.length ? (
+                keywords.map((keyword) => (
                   <DropdownMenuCheckboxItem
-                    key={topic}
-                    checked={topicFilters.includes(topic)}
-                    onCheckedChange={(selected) => setTopic(topic, selected)}
+                    key={keyword}
+                    checked={keywordFilters.includes(keyword)}
+                    onCheckedChange={(selected) => setKeyword(keyword, selected)}
                     onSelect={(event) => event.preventDefault()}
                   >
-                    {topic}
+                    {keyword}
                   </DropdownMenuCheckboxItem>
                 ))
               ) : (
                 <DropdownMenuLabel>
-                  <Ui>{"No topics available"}</Ui>
+                  <Ui>{"No keywords available"}</Ui>
                 </DropdownMenuLabel>
               )}
             </DropdownMenuContent>
@@ -938,7 +881,7 @@ export default function Triage({
           attention ||
           query ||
           textFilters.length > 0 ||
-          topicFilters.length > 0 ||
+          keywordFilters.length > 0 ||
           from ||
           to ||
           (historical && historicalStatus !== "All")) && (
@@ -991,15 +934,15 @@ export default function Triage({
                 {filter} <span aria-hidden="true">×</span>
               </button>
             ))}
-            {topicFilters.map((topic) => (
+            {keywordFilters.map((keyword) => (
               <button
-                key={topic}
+                key={keyword}
                 type="button"
                 className="btn sm active"
-                aria-label={`Remove topic filter: ${topic}`}
-                onClick={() => setTopic(topic, false)}
+                aria-label={`Remove keyword filter: ${keyword}`}
+                onClick={() => setKeyword(keyword, false)}
               >
-                {topic} <span aria-hidden="true">×</span>
+                {keyword} <span aria-hidden="true">×</span>
               </button>
             ))}
             {(from || to) && (
@@ -1054,7 +997,7 @@ export default function Triage({
                     query ||
                     tier !== "all" ||
                     textFilters.length > 0 ||
-                    topicFilters.length > 0 ||
+                    keywordFilters.length > 0 ||
                     from ||
                     to
                   ? "No matching judgments with the current filters."
