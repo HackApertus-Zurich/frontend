@@ -109,8 +109,8 @@ All screenshots show the real Q2 2026 data snapshot from the backend.
 | Rulings decided in Q2 2026 | 2,096 |
 | Hit list (score ≥ 64) | about 80 to 84 (82 by decision date, 84 by publication date) |
 | Rulings with DE + FR summaries | 43 |
-| Held-out F2 (fit on one quarter, tested on the other) | 0.64 |
-| Q3 2025 holdout recall | 0.74 at cutoff 64, 0.87 at cutoff 54 |
+| Cross-quarter F2 (fit on one quarter, tested on the other) | 0.63 |
+| Q3 2025 holdout recall (never used for tuning) | 0.70 in the high tier, 0.91 with the moderate tier |
 | Summary style score (Apertus judge vs Suva's references, 8 rulings) | 3.5 / 5 in DE and in FR |
 
 The score blends Apertus 70B (65%) with transparent rules (25%) and similarity to Suva's summaries (10%). A rules gate in front lets every disability-insurance ruling through to the model. The summary judge is Apertus grading its own model family's output on a small sample, so treat those scores as indicative. Method, intervals and caveats are in the backend's [technical report](https://github.com/HackApertus-Zurich/backend/blob/main/technical_report.md) and [model card](https://github.com/HackApertus-Zurich/backend/blob/main/docs/MODEL_CARD.md).
@@ -133,7 +133,7 @@ Browser ──► iudicatum (Node server, TanStack Start SSR) ──/api/*──
 | Model or tool | Where | Used for |
 | --- | --- | --- |
 | [Apertus v1.5 70B](https://huggingface.co/swiss-ai/Apertus-v1.5-70B) | Runtime, via the backend | Relevance scores and reasons, DE and FR summaries, the summary judge. |
-| [Apertus v1.5 8B](https://huggingface.co/swiss-ai/Apertus-v1.5-8B) | Runtime, optional, via the backend | Cheaper bulk triage. Not evaluated. |
+| [Apertus v1.5 8B](https://huggingface.co/swiss-ai/Apertus-v1.5-8B) | Runtime, via the backend's daily update | Cheaper triage of newly published rulings. Not evaluated; the Q2 results use 70B. The ruling page names the model behind each score. |
 | Lovable | Development only | AI app builder used to scaffold and iterate on the UI. This repo stays connected to it. |
 | Claude Code (Anthropic) | Development only | Coding assistant used to write code and docs. |
 
