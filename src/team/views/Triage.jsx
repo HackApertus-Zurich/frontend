@@ -1,7 +1,8 @@
-import React, { memo, useDeferredValue, useEffect, useId, useMemo, useRef, useState } from "react";
+import React, { memo, useEffect, useId, useMemo, useRef, useState } from "react";
 import {
   Bookmark,
   CalendarDays,
+  Check,
   ChevronDown,
   CircleAlert,
   CircleCheck,
@@ -237,6 +238,79 @@ const Row = memo(function Row({ r, onOpen, historical = false, toStudy = false }
   );
 });
 
+function DecisionPeriod({ value, onChange }) {
+  const [open, setOpen] = useState(false);
+  const closeTimer = useRef();
+  const openedOnHover = useRef(false);
+  useEffect(() => () => window.clearTimeout(closeTimer.current), []);
+
+  function openOnHover(event) {
+    if (event.pointerType !== "mouse") return;
+    window.clearTimeout(closeTimer.current);
+    if (open) return;
+    openedOnHover.current = true;
+    setOpen(true);
+  }
+
+  function closeAfterHover(event) {
+    if (event.pointerType !== "mouse" || !openedOnHover.current) return;
+    closeTimer.current = window.setTimeout(() => setOpen(false), 180);
+  }
+
+  return (
+    <Popover
+      open={open}
+      onOpenChange={(next) => {
+        window.clearTimeout(closeTimer.current);
+        if (next) openedOnHover.current = false;
+        setOpen(next);
+      }}
+    >
+      <PopoverTrigger asChild>
+        <button
+          type="button"
+          className="btn triage-toolbar-button"
+          aria-label={`Decision period: ${WINDOWS[value].label}`}
+          onPointerEnter={openOnHover}
+          onPointerLeave={closeAfterHover}
+        >
+          {WINDOWS[value].label}
+          <ChevronDown size={14} aria-hidden="true" />
+        </button>
+      </PopoverTrigger>
+      <PopoverContent
+        align="start"
+        className="grid w-44 gap-1 rounded-xl p-1.5"
+        aria-label="Decision period"
+        onPointerEnter={openOnHover}
+        onPointerLeave={closeAfterHover}
+        onOpenAutoFocus={(event) => {
+          if (openedOnHover.current) event.preventDefault();
+        }}
+        onCloseAutoFocus={(event) => {
+          if (openedOnHover.current) event.preventDefault();
+        }}
+      >
+        {Object.entries(WINDOWS).map(([key, period]) => (
+          <button
+            key={key}
+            type="button"
+            aria-pressed={value === key}
+            className="flex items-center justify-between rounded-lg px-3 py-2 text-left text-sm hover:bg-secondary focus-visible:bg-secondary aria-pressed:bg-secondary"
+            onClick={() => {
+              onChange(key);
+              setOpen(false);
+            }}
+          >
+            {period.label}
+            {value === key && <Check size={14} aria-hidden="true" />}
+          </button>
+        ))}
+      </PopoverContent>
+    </Popover>
+  );
+}
+
 function SearchFilter({ value, search }) {
   return (
     <Link
@@ -399,7 +473,8 @@ export default function Triage({ status, notify, onOpen, caseId, query }) {
   const [limit, setLimit] = useState(PAGE);
   const more = useRef(null);
   const [tier, setTier] = useState("all");
-  const [q, setQ] = useState("");
+  const [filterInput, setFilterInput] = useState("");
+  const [textFilters, setTextFilters] = useState([]);
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const [sort, setSort] = useState(["score", -1]);
@@ -443,7 +518,6 @@ export default function Triage({ status, notify, onOpen, caseId, query }) {
     load(request.signal);
     return () => request.abort();
   }, [caseId, query, win]);
-  const dq = useDeferredValue(q);
   const running = status && Object.values(status.jobs || {}).some((j) => j.running);
   const wasRunning = useRef(false);
   useEffect(() => {
@@ -461,7 +535,7 @@ export default function Triage({ status, notify, onOpen, caseId, query }) {
   const matchingRows = useMemo(() => {
     const start = caseId ? w.start : "";
     const end = caseId ? w.end : "";
-    const terms = dq.toLowerCase().split(/\s+/).filter(Boolean);
+    const terms = textFilters.flatMap((filter) => filter.toLowerCase().split(/\s+/));
     return (rows || []).filter((row) => {
       const date = row.decision_date || "";
       return (
@@ -471,7 +545,7 @@ export default function Triage({ status, notify, onOpen, caseId, query }) {
         terms.every((term) => row._q.includes(term))
       );
     });
-  }, [rows, caseId, w, from, to, dq]);
+  }, [rows, caseId, w, from, to, textFilters]);
 
   const rowsByFilter = useMemo(() => {
     const groups = {
@@ -511,7 +585,7 @@ export default function Triage({ status, notify, onOpen, caseId, query }) {
   }, [rowsByFilter, tier, sort]);
 
   // render the list in pages of 60 and add more as the user scrolls
-  useEffect(() => setLimit(PAGE), [win, tier, dq, sort, from, to]);
+  useEffect(() => setLimit(PAGE), [win, tier, textFilters, sort, from, to]);
   useEffect(() => {
     const el = more.current;
     if (!el) return;
@@ -575,19 +649,7 @@ export default function Triage({ status, notify, onOpen, caseId, query }) {
       <div className="card" style={{ marginTop: 22 }}>
         <div className="triage-toolbar">
           <div className="triage-toolbar-dates">
-            <div className="tabs" role="group" aria-label="Decision period">
-              {Object.entries(WINDOWS).map(([key, period]) => (
-                <button
-                  key={key}
-                  type="button"
-                  aria-pressed={win === key}
-                  className={`btn ${win === key ? "active" : ""}`}
-                  onClick={() => setWin(key)}
-                >
-                  {period.label}
-                </button>
-              ))}
-            </div>
+            <DecisionPeriod value={win} onChange={setWin} />
             <Popover>
               <PopoverTrigger asChild>
                 <button
@@ -625,6 +687,32 @@ export default function Triage({ status, notify, onOpen, caseId, query }) {
               </PopoverContent>
             </Popover>
           </div>
+          <form
+            className="soft-control triage-toolbar-search"
+            onSubmit={(event) => {
+              event.preventDefault();
+              const value = filterInput.trim().replace(/\s+/g, " ");
+              if (!value) return;
+              setTextFilters((filters) =>
+                filters.some((filter) => filter.toLowerCase() === value.toLowerCase())
+                  ? filters
+                  : [...filters, value],
+              );
+              setFilterInput("");
+            }}
+          >
+            <button type="submit" aria-label="Add ruling filter">
+              <Search size={16} aria-hidden="true" />
+            </button>
+            <input
+              type="search"
+              aria-label="Ruling filter"
+              placeholder="Add ruling"
+              value={filterInput}
+              maxLength={160}
+              onChange={(event) => setFilterInput(event.target.value)}
+            />
+          </form>
           <div className="triage-toolbar-tools">
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
@@ -665,16 +753,6 @@ export default function Triage({ status, notify, onOpen, caseId, query }) {
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
-            <label className="soft-control triage-toolbar-search">
-              <Search size={16} aria-hidden="true" />
-              <input
-                type="search"
-                aria-label="Search Web dataset"
-                placeholder="Search rulings"
-                value={q}
-                onChange={(event) => setQ(event.target.value)}
-              />
-            </label>
             <select
               aria-label="Sort Web dataset judgments"
               className="mobile-sort"
@@ -691,11 +769,24 @@ export default function Triage({ status, notify, onOpen, caseId, query }) {
             </select>
           </div>
         </div>
-        {(caseId || query || from || to) && (
+        {(caseId || query || textFilters.length > 0 || from || to) && (
           <div className="row triage-active-filters" aria-label="Active filters">
             {(caseId || query) && (
               <SearchFilter value={caseId || query} search={{ source: "team" }} />
             )}
+            {textFilters.map((filter) => (
+              <button
+                key={filter}
+                type="button"
+                className="btn sm active"
+                aria-label={`Remove ruling filter: ${filter}`}
+                onClick={() =>
+                  setTextFilters((filters) => filters.filter((value) => value !== filter))
+                }
+              >
+                {filter} <span aria-hidden="true">×</span>
+              </button>
+            ))}
             {(from || to) && (
               <button
                 type="button"
@@ -737,7 +828,7 @@ export default function Triage({ status, notify, onOpen, caseId, query }) {
           <div className="empty">
             {tier === "new"
               ? "No new judgments match these filters."
-              : caseId || query || tier !== "all" || dq || from || to
+              : caseId || query || tier !== "all" || textFilters.length > 0 || from || to
                 ? "No matching judgments with the current filters."
                 : "No rulings in this period. Fetch rulings or add a ruling."}
           </div>
@@ -784,7 +875,7 @@ export default function Triage({ status, notify, onOpen, caseId, query }) {
         )}
         {rows && view.length > 0 && (
           <div className="faint" style={{ textAlign: "center", marginTop: 10 }}>
-            {Math.min(limit, view.length)} of {view.length} rulings{dq ? ` for “${dq}”` : ""}
+            {Math.min(limit, view.length)} of {view.length} rulings
           </div>
         )}
       </div>
