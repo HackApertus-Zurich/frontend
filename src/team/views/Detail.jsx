@@ -184,6 +184,7 @@ export default function Detail({
     [paragraphs, r.language, summaryTexts],
   );
   const sourceHighlight = useStudyHighlight({
+    caseId,
     texts: summaryTexts,
     layout,
     sourceLanguage: r.language || "und",
