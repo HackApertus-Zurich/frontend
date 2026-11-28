@@ -1090,8 +1090,8 @@ button.arrival-day {
   font-weight: 700;
 }
 .judgment-user[data-status="edited"] {
-  background: #34312e;
-  color: #fff;
+  background: #f9d663;
+  color: #493305;
 }
 .judgment-user[data-status="approved"] {
   background: #206446;
