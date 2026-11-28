@@ -91,14 +91,17 @@
     gap: 0.75rem;
     margin-bottom: 0.75rem;
   }
-  .triage-toolbar-filters {
+  .triage-toolbar-dates,
+  .triage-toolbar-tools {
     display: flex;
-    flex: 1 1 auto;
-    justify-content: flex-end;
     align-items: center;
     flex-wrap: wrap;
     gap: 0.5rem;
     min-width: 0;
+  }
+  .triage-toolbar-tools {
+    justify-content: flex-end;
+    margin-inline-start: auto;
   }
   .triage-toolbar-search {
     display: flex;

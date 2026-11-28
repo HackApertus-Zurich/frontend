@@ -574,54 +574,7 @@ export default function Triage({ status, notify, onOpen, caseId, query }) {
 
       <div className="card" style={{ marginTop: 22 }}>
         <div className="triage-toolbar">
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <button type="button" className="btn triage-toolbar-button">
-                Actions <ChevronDown size={14} aria-hidden="true" />
-              </button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="start" className="w-64 rounded-xl">
-              <DropdownMenuLabel>Share results</DropdownMenuLabel>
-              <DropdownMenuItem onSelect={() => void copyHits(false)}>
-                Copy highly relevant
-              </DropdownMenuItem>
-              <DropdownMenuItem onSelect={() => void copyHits(true)}>
-                Copy high and moderate
-              </DropdownMenuItem>
-              <DropdownMenuItem asChild>
-                <a
-                  href={`/api/export?start=${w.start || "2000-01-01"}&end=${w.end || "2100-01-01"}`}
-                  target="_blank"
-                  rel="noreferrer"
-                >
-                  Export period
-                </a>
-              </DropdownMenuItem>
-              <DropdownMenuSeparator />
-              <DropdownMenuLabel>Dataset</DropdownMenuLabel>
-              <DropdownMenuItem disabled={Boolean(running)} onSelect={() => void job("crawl")}>
-                Fetch rulings
-              </DropdownMenuItem>
-              <DropdownMenuItem disabled={Boolean(running)} onSelect={() => void job("triage")}>
-                Re-score
-              </DropdownMenuItem>
-              <DropdownMenuItem disabled={Boolean(running)} onSelect={() => void job("summarise")}>
-                Summarise top 30
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-
-          <div className="triage-toolbar-filters">
-            <label className="soft-control triage-toolbar-search">
-              <Search size={16} aria-hidden="true" />
-              <input
-                type="search"
-                aria-label="Search Web dataset"
-                placeholder="Search rulings"
-                value={q}
-                onChange={(event) => setQ(event.target.value)}
-              />
-            </label>
+          <div className="triage-toolbar-dates">
             <div className="tabs" role="group" aria-label="Decision period">
               {Object.entries(WINDOWS).map(([key, period]) => (
                 <button
@@ -671,6 +624,57 @@ export default function Triage({ status, notify, onOpen, caseId, query }) {
                 </label>
               </PopoverContent>
             </Popover>
+          </div>
+          <div className="triage-toolbar-tools">
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <button type="button" className="btn triage-toolbar-button">
+                  Actions <ChevronDown size={14} aria-hidden="true" />
+                </button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="start" className="w-64 rounded-xl">
+                <DropdownMenuLabel>Share results</DropdownMenuLabel>
+                <DropdownMenuItem onSelect={() => void copyHits(false)}>
+                  Copy highly relevant
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => void copyHits(true)}>
+                  Copy high and moderate
+                </DropdownMenuItem>
+                <DropdownMenuItem asChild>
+                  <a
+                    href={`/api/export?start=${w.start || "2000-01-01"}&end=${w.end || "2100-01-01"}`}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    Export period
+                  </a>
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuLabel>Dataset</DropdownMenuLabel>
+                <DropdownMenuItem disabled={Boolean(running)} onSelect={() => void job("crawl")}>
+                  Fetch rulings
+                </DropdownMenuItem>
+                <DropdownMenuItem disabled={Boolean(running)} onSelect={() => void job("triage")}>
+                  Re-score
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  disabled={Boolean(running)}
+                  onSelect={() => void job("summarise")}
+                >
+                  Summarise top 30
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+            <label className="soft-control triage-toolbar-search">
+              <Search size={16} aria-hidden="true" />
+              <input
+                type="search"
+                aria-label="Search Web dataset"
+                placeholder="Search rulings"
+                value={q}
+                onChange={(event) => setQ(event.target.value)}
+              />
+            </label>
             <select
               aria-label="Sort Web dataset judgments"
               className="mobile-sort"
